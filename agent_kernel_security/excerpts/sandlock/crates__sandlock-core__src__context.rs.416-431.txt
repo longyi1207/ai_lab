@@ -1,0 +1,16 @@
+    // 7. Set NO_NEW_PRIVS (required for both Landlock and seccomp without CAP_SYS_ADMIN)
+    if unsafe { libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) } != 0 {
+        fail!("prctl(PR_SET_NO_NEW_PRIVS)");
+    }
+
+    // 8. Apply Landlock confinement (IRREVERSIBLE)
+    let confined = if no_supervisor {
+        crate::landlock_policy::confine(sandbox)
+    } else {
+        crate::landlock_policy::confine_supervised(sandbox)
+    };
+    if let Err(e) = confined {
+        fail!(format!("landlock: {}", e));
+    }
+
+    // 9. Assemble and install seccomp filter (IRREVERSIBLE)

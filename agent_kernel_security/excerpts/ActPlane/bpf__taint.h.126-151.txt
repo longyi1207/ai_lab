@@ -1,0 +1,26 @@
+struct taint_rule {
+	unsigned char op;         /* enum taint_op */
+	unsigned char match;      /* enum taint_match (target) */
+	unsigned char cond_kind;  /* enum taint_cond */
+	unsigned char cond_neg;   /* for TCOND_TARGET: invert the match */
+	unsigned char cond_match; /* enum taint_match for cond_pat */
+	unsigned char effect;     /* enum taint_effect */
+	char target[TAINT_PAT_LEN];
+	char arg[TAINT_ARG_LEN];  /* exec @arg token, "" = ignore */
+	char cond_pat[TAINT_PAT_LEN];
+	unsigned long long req;    /* all these label bits must be set */
+	unsigned long long forbid; /* none of these may be set */
+	unsigned long long gate;   /* gate bit for LINEAGE/AFTER */
+	unsigned int rule_id;
+	/* TOP_CONNECT: numeric IPv4 match (avoids in-kernel string formatting) */
+	unsigned int ipv4;
+	unsigned int ipv4_mask;
+	unsigned int cond_ipv4;      /* TCOND_TARGET on connect */
+	unsigned int cond_ipv4_mask;
+	/* v2 staleness (TCOND_AFTER only). gate_idx is the gates[] slot of the X
+	 * gate; since_mask is the set of invals[] slots (Y) that reset it. When
+	 * since_mask == 0 the rule keeps v1 latching semantics (gate fired ever). */
+	unsigned int gate_idx;
+	unsigned int domain_id;   /* 0 = inherited/global, else cap_state target id */
+	unsigned long long since_mask;
+};

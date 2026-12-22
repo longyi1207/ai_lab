@@ -1,0 +1,34 @@
+    u32 buf_copy_size = clamp_probe_size((size_t)len, MAX_BUF_SIZE);
+
+    bpf_get_current_comm(&data->comm, sizeof(data->comm));
+
+    if (bufp != 0)
+        ret = bpf_probe_read_user(&data->buf, buf_copy_size, (char *)*bufp);
+
+    bpf_map_delete_elem(&bufs, &tid);
+    bpf_map_delete_elem(&start_ns, &tid);
+    bpf_map_delete_elem(&transport_handles, &tid);
+    bpf_map_delete_elem(&tls_libraries, &tid);
+
+    if (!ret) {
+        data->buf_filled = 1;
+        data->buf_size = buf_copy_size;
+    } else {
+        data->buf_filled = 0;
+        data->buf_size = 0;
+    }
+
+    /* submit to ring buffer */
+    bpf_ringbuf_submit(data, 0);
+    return 0;
+}
+
+SEC("uretprobe/SSL_read")
+int BPF_URETPROBE(probe_SSL_read_exit) {
+    return (SSL_exit(ctx, 0));
+}
+
+SEC("uretprobe/SSL_write")
+int BPF_URETPROBE(probe_SSL_write_exit) {
+    return (SSL_exit(ctx, 1));
+}

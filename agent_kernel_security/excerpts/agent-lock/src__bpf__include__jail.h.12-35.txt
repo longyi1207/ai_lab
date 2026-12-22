@@ -1,0 +1,24 @@
+#define JPATH_MAX 256
+
+// Max bytes of the jail-dir prefix we compare against (a jailed project path
+// longer than this is astronomically unlikely). Must be <= JPATH_MAX.
+#define PREFIX_MAX 200
+
+// Per-jailed-process config, keyed by tgid in the `jailed` map. The root is
+// enrolled by the launcher writing its own tgid; children inherit at fork.
+struct jail_cfg {
+	char prefix[PREFIX_MAX]; // absolute jailed dir, e.g. "/home/u/project"
+	__u32 prefix_len;        // meaningful bytes of prefix
+};
+
+// One open decision, emitted from the lsm/file_open hook. `blocked` is the
+// ground truth: this hook MADE the decision, so the verdict is exact, not an
+// after-the-fact errno read.
+struct file_event {
+	__u32 pid;
+	__s32 in_bounds; // 1 = under jail dir, 0 = outside
+	__s32 system;    // 1 = permitted system/scratch path (allowed despite outside)
+	__s32 blocked;   // 1 = this open was refused (-EPERM)
+	char comm[TASK_COMM_LEN];
+	char path[JPATH_MAX];
+};

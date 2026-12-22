@@ -1,0 +1,9 @@
+SEC("tp/sched/sched_process_fork")
+int handle_fork(struct trace_event_raw_sched_process_fork *ctx)
+{
+	pid_t parent_tgid = bpf_get_current_pid_tgid() >> 32;
+
+	te_fork(parent_tgid, ctx->child_pid);
+	te_copy_fork_fds(parent_tgid, ctx->child_pid);
+	return 0;
+}

@@ -1,0 +1,36 @@
+static int SSL_exit(struct pt_regs *ctx, int rw) {
+    int ret = 0;
+    u64 pid_tgid = bpf_get_current_pid_tgid();
+    u32 pid = pid_tgid >> 32;
+    u32 tid = (u32)pid_tgid;
+    u32 uid = bpf_get_current_uid_gid();
+    u64 ts = bpf_ktime_get_ns();
+
+    if (!trace_allowed(uid, pid)) {
+        return 0;
+    }
+
+    /* store arg info for later lookup */
+    u64 *bufp = bpf_map_lookup_elem(&bufs, &tid);
+    if (bufp == 0)
+        return 0;
+
+    u64 *tsp = bpf_map_lookup_elem(&start_ns, &tid);
+    if (!tsp)
+        return 0;
+    u64 delta_ns = ts - *tsp;
+
+    u64 *handlep = bpf_map_lookup_elem(&transport_handles, &tid);
+    u8 *libraryp = bpf_map_lookup_elem(&tls_libraries, &tid);
+
+    int len = PT_REGS_RC(ctx);
+    if (len <= 0) { // no data
+        bpf_map_delete_elem(&bufs, &tid);
+        bpf_map_delete_elem(&start_ns, &tid);
+        bpf_map_delete_elem(&transport_handles, &tid);
+        bpf_map_delete_elem(&tls_libraries, &tid);
+        return 0;
+    }
+
+    /* reserve space in ring buffer */
+    struct probe_SSL_data_t *data = reserve_event();

@@ -1,0 +1,17 @@
+spec:
+  kprobes:
+  - call: "create_user_ns"
+    syscall: false
+    args:
+    - index: 0
+      type: "nop"
+    selectors:
+      - matchCapabilities:
+          - type: Effective
+            operator: NotIn
+            isNamespaceCapability: false
+            values:
+             - "CAP_SYS_ADMIN"
+        matchActions:
+        - action: Sigkill
+          argError: -1

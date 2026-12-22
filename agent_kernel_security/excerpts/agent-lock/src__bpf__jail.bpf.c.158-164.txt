@@ -1,0 +1,7 @@
+static __always_inline int is_sensitive_proc(const char *path)
+{
+	if (!has_prefix(path, "/proc/", 8))
+		return 0;
+	return contains(path, "/environ", 8) || contains(path, "/mem", 4) ||
+	       contains(path, "/maps", 5) || contains(path, "/cmdline", 8);
+}

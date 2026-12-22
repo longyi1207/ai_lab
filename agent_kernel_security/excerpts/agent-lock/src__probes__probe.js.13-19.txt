@@ -1,0 +1,7 @@
+const probe = new BpfObject({ exe: "../bin/probe.bpf.o", base: import.meta.dirname });
+
+export const control = await probe
+  .bind("events", { kind: "ring_buf", btf_struct: "file_event" }) // open decisions
+  .bind("jailed", { kind: "hash" }) // tgid -> jail_cfg (root + fork-propagated children)
+  .bind("probe.data", { kind: "data" }) // target_prefix / _len / target_comm knobs
+  .start(); // lsm/file_open + fork/exit tracepoints auto-attach

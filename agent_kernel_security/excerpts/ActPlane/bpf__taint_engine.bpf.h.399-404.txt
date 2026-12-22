@@ -1,0 +1,6 @@
+struct {
+	__uint(type, BPF_MAP_TYPE_HASH);
+	__uint(max_entries, 16384);
+	__type(key, pid_t);
+	__type(value, struct proc_state);
+} ts_proc SEC(".maps");

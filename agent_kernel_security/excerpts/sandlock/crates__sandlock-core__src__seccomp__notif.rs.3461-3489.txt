@@ -1,0 +1,29 @@
+            match probe_notif_fd(fd) {
+                NotifFdState::Pending => {
+                    let notif = match recv_notif(fd) {
+                        Ok(n) => n,
+                        Err(e) if e.raw_os_error() == Some(libc::EINTR) => continue,
+                        // The notification the probe saw can be withdrawn
+                        // before RECV picks it up: the target was killed
+                        // while the notification was being generated
+                        // (seccomp_unotify(2), RECV ENOENT). Other tasks'
+                        // notifications may still be queued or coming, so
+                        // this is an empty probe, not a dead fd. Breaking
+                        // here retired the whole supervisor and parked
+                        // every later intercepted syscall forever.
+                        Err(e) if e.raw_os_error() == Some(libc::ENOENT) => continue,
+                        Err(_) => break 'outer,
+                    };
+                    let gate = parked.offload.gate.clone();
+                    gate.scope(handle_notification(
+                        notif,
+                        &ctx,
+                        &dispatch_table,
+                        fd,
+                        &mut parked,
+                    ))
+                    .await;
+                }
+                NotifFdState::Empty => break,
+                NotifFdState::Terminal => break 'outer,
+            }

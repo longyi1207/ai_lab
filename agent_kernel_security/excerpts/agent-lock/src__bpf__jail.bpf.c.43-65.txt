@@ -1,0 +1,23 @@
+// ---- maps ----
+struct {
+	__uint(type, BPF_MAP_TYPE_RINGBUF);
+	__uint(max_entries, 256 * 1024);
+} events SEC(".maps");
+
+// tgid -> jail_cfg for every jailed process (root + descendants). The launcher
+// seeds the root; on_fork copies the parent's cfg to each child.
+struct {
+	__uint(type, BPF_MAP_TYPE_HASH);
+	__uint(max_entries, 8192);
+	__type(key, __u32);
+	__type(value, struct jail_cfg);
+} jailed SEC(".maps");
+
+// Per-CPU scratch for building a jail_cfg at comm-match time (the .data prefix
+// copied into a map-backed buffer the verifier is happy to pass around).
+struct {
+	__uint(type, BPF_MAP_TYPE_PERCPU_ARRAY);
+	__uint(max_entries, 1);
+	__type(key, __u32);
+	__type(value, struct jail_cfg);
+} cfg_scratch SEC(".maps");

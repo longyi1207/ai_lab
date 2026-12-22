@@ -1,0 +1,13 @@
+    let feedback_text = read_new_feedback(&selection)?;
+    if feedback_text.trim().is_empty() {
+        return Ok(());
+    }
+    let context = hook_context(&feedback_text);
+    let output = serde_json::json!({
+        "hookSpecificOutput": {
+            "hookEventName": event,
+            "additionalContext": context,
+        }
+    });
+    println!("{}", serde_json::to_string(&output)?);
+    Ok(())

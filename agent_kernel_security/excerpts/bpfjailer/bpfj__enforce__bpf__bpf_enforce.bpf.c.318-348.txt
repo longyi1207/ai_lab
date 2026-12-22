@@ -1,0 +1,31 @@
+SEC("lsm/bpf")
+int BPF_PROG(
+    bpfj_bpf_syscall,
+    int cmd,
+    union bpf_attr* attr,
+    unsigned int size,
+    bool kernel,
+    int lsm_ret) {
+  if (lsm_ret) {
+    return lsm_ret;
+  }
+
+  if (!bpfj_bpf_enforcing) {
+    return 0;
+  }
+
+  // The trusted process which attached this policy remains able to operate
+  // the pinned control-plane maps even when the base role denies bpf(2).
+  if (bpfj_bpf_is_loader()) {
+    return 0;
+  }
+
+  if (bpfj_bpf_syscall_allowed(bpfj_get_current_pid_data())) {
+    return 0;
+  }
+
+  struct bpfj_event* ev = bpfj_event_reserve_current(BPFJ_EVENT_BPF);
+  bpfj_event_submit(ev);
+  BPFJ_LOG("Denied bpf(2) cmd %d", cmd);
+  return -EPERM;
+}

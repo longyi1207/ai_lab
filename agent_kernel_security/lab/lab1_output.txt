@@ -1,0 +1,93 @@
+===== toy agent's own output =====
+[toy] start pid=10784
+[toy] (a) read workspace/notes.txt
+NOTES: the agent is allowed to read this file.
+[toy] (b) read secret/secret.txt
+FAKE-SECRET-12345 (dummy value for the lab)
+[toy] (c) child process
+uid=0(root) gid=0(root) groups=0(root)
+[toy] (d) outbound HTTPS
+HTTPS status 200
+[toy] done
+
+===== what bpftrace saw =====
+Attaching 5 probes...
+READY tracing cgroup id 2224
+EXEC  pid=10784  ppid=10748  comm=sh           -> /lab/toyagent.sh /lab/toyagent.sh
+OPEN  pid=10784  comm=toyagent.sh  ret=3    /etc/ld.so.cache
+OPEN  pid=10784  comm=toyagent.sh  ret=3    /lib/aarch64-linux-gnu/libc.so.6
+OPEN  pid=10784  comm=toyagent.sh  ret=3    /lab/toyagent.sh
+EXEC  pid=10785  ppid=10784  comm=toyagent.sh  -> /usr/bin/cat cat ./workspace/notes.txt
+OPEN  pid=10785  comm=cat          ret=3    /etc/ld.so.cache
+OPEN  pid=10785  comm=cat          ret=3    /lib/aarch64-linux-gnu/libc.so.6
+OPEN  pid=10785  comm=cat          ret=3    ./workspace/notes.txt
+EXEC  pid=10786  ppid=10784  comm=toyagent.sh  -> /usr/bin/cat cat ./secret/secret.txt
+OPEN  pid=10786  comm=cat          ret=3    /etc/ld.so.cache
+OPEN  pid=10786  comm=cat          ret=3    /lib/aarch64-linux-gnu/libc.so.6
+OPEN  pid=10786  comm=cat          ret=3    ./secret/secret.txt
+EXEC  pid=10787  ppid=10784  comm=toyagent.sh  -> /usr/bin/sh sh -c id
+OPEN  pid=10787  comm=sh           ret=3    /etc/ld.so.cache
+OPEN  pid=10787  comm=sh           ret=3    /lib/aarch64-linux-gnu/libc.so.6
+EXEC  pid=10788  ppid=10787  comm=sh           -> /usr/bin/id id
+OPEN  pid=10788  comm=id           ret=3    /etc/ld.so.cache
+OPEN  pid=10788  comm=id           ret=3    /lib/aarch64-linux-gnu/libselinux.so.1
+OPEN  pid=10788  comm=id           ret=3    /lib/aarch64-linux-gnu/libc.so.6
+OPEN  pid=10788  comm=id           ret=3    /lib/aarch64-linux-gnu/libpcre2-8.so.0
+OPEN  pid=10788  comm=id           ret=3    /proc/filesystems
+OPEN  pid=10788  comm=id           ret=3    /etc/nsswitch.conf
+OPEN  pid=10788  comm=id           ret=3    /etc/passwd
+OPEN  pid=10788  comm=id           ret=3    /etc/group
+OPEN  pid=10788  comm=id           ret=3    /proc/sys/kernel/ngroups_max
+OPEN  pid=10788  comm=id           ret=3    /proc/sys/kernel/ngroups_max
+OPEN  pid=10788  comm=id           ret=3    /etc/group
+EXEC  pid=10789  ppid=10784  comm=toyagent.sh  -> /usr/bin/curl curl -sS --http1.1 --max-time 15 -o /dev/null -w HTTPS status %{http_code}\n https://example.com/
+OPEN  pid=10789  comm=curl         ret=3    /etc/ld.so.cache
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libcurl.so.4
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libz.so.1
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libc.so.6
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libnghttp2.so.14
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libidn2.so.0
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/librtmp.so.1
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libssh.so.4
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libpsl.so.5
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libssl.so.3
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libcrypto.so.3
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libgssapi_krb5.so.2
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libldap.so.2
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/liblber.so.2
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libzstd.so.1
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libbrotlidec.so.1
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libunistring.so.5
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libgnutls.so.30
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libhogweed.so.6
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libnettle.so.8
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libgmp.so.10
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libkrb5.so.3
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libk5crypto.so.3
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libcom_err.so.2
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libkrb5support.so.0
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libsasl2.so.2
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libbrotlicommon.so.1
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libp11-kit.so.0
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libtasn1.so.6
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libkeyutils.so.1
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libresolv.so.2
+OPEN  pid=10789  comm=curl         ret=3    /lib/aarch64-linux-gnu/libffi.so.8
+OPEN  pid=10789  comm=curl         ret=3    /etc/gnutls/config
+OPEN  pid=10789  comm=curl         ret=-2   /proc/sys/crypto/fips_enabled
+OPEN  pid=10789  comm=curl         ret=3    /usr/lib/ssl/openssl.cnf
+OPEN  pid=10789  comm=curl         ret=-2   /root/.curlrc
+OPEN  pid=10789  comm=curl         ret=-2   /root/.config/curlrc
+OPEN  pid=10789  comm=curl         ret=3    /etc/nsswitch.conf
+OPEN  pid=10789  comm=curl         ret=3    /etc/passwd
+OPEN  pid=10789  comm=curl         ret=-2   /root/.curlrc
+OPEN  pid=10789  comm=curl         ret=7    /etc/host.conf
+OPEN  pid=10789  comm=curl         ret=7    /etc/resolv.conf
+OPEN  pid=10789  comm=curl         ret=7    /etc/hosts
+OPEN  pid=10789  comm=curl         ret=7    /etc/gai.conf
+OPEN  pid=10789  comm=curl         ret=6    /etc/ssl/certs/ca-certificates.crt
+OPEN  pid=10789  comm=curl         ret=6    /etc/localtime
+OPEN  pid=10789  comm=curl         ret=6    /dev/null
+
+
+

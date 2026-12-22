@@ -1,0 +1,32 @@
+    if (matcher) {
+      long count = BPFJ_FILE_MATCH_CACHED(
+          state,
+          matcher,
+          bpfj_fs_mount_cache,
+          dentry,
+          &uuid,
+          bpfj_file_match_cached_bind_var_array,
+          &pod->var_array);
+      if (count == -E2BIG) {
+        bpfj_fs_submit_event(pod, task, reason, BPFJ_FS_TRACE_TOO_DEEP);
+        BPFJ_LOG("Denied filesystem access: path exceeds matcher limit");
+        return -EACCES;
+      }
+      allowed = count > 0 && bpfj_fs_match_allowed(state, wanted, count);
+      if (count < 0 && count != -EXDEV) {
+        BPFJ_LOG_ERR(-count, "filesystem path match failed");
+      }
+      if (!allowed) {
+        if (count == 0) {
+          bpfj_fs_submit_event(pod, task, reason, BPFJ_FS_TRACE_NO_MATCH);
+        } else if (count == -EXDEV) {
+          bpfj_fs_submit_event(pod, task, reason, BPFJ_FS_TRACE_EXDEV_DENY);
+        } else if (count < 0) {
+          bpfj_fs_submit_event(pod, task, reason, BPFJ_FS_TRACE_MATCH_ERROR);
+        } else {
+          bpfj_fs_submit_event(pod, task, reason, BPFJ_FS_TRACE_PERM_DENY);
+        }
+        BPFJ_LOG("Denied filesystem access for role %s", role.id);
+        return -EACCES;
+      }
+    }

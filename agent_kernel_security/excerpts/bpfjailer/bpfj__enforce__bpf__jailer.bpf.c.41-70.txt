@@ -1,0 +1,30 @@
+// The trailing `lsm_ret` is the verdict the hook has collected so far;
+// ignoring it would turn another module's denial into an allow. It only is the
+// return value at the hook's real arity, so every argument ahead of it has to
+// be declared even where it is unused.
+SEC("lsm.s/task_alloc")
+int BPF_PROG(
+    bpfj_jailer_fork,
+    struct task_struct* child,
+    unsigned long clone_flags,
+    int lsm_ret) {
+  if (lsm_ret) {
+    // The clone is being refused, so there is no child to put in a pod.
+    return lsm_ret;
+  }
+
+  // Threads are cloned like any other task, each carrying its own entry.
+  (void)clone_flags;
+
+  struct task_struct* parent = bpf_get_current_task_btf();
+
+  struct bpfj_pid_data* pid_data = bpfj_get_task_pid_data(parent);
+  if (!pid_data) {
+    // Parent isn't jailed, so the child isn't either.
+    return 0;
+  }
+
+  if (bpfj_replacement_is_frozen()) {
+    BPFJ_LOG_ERR(EBUSY, "Fork blocked while replacing the jailer");
+    return -EBUSY;
+  }

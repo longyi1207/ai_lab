@@ -1,0 +1,11 @@
+[roles.sandbox]
+unpriv-enroll = true
+fs-any = true
+verity-any = true
+kill-pod = true
+ptrace-pod = true
+proc-pod = true
+mq-sysv-pod = true
+mq-posix-pod = true
+shm-sysv-pod = true
+shm-posix-pod = true

@@ -1,0 +1,7 @@
+In contrast with overriding the return value, sending a `SIGKILL` signal does not always stop the
+operation being performed by the process that triggered the operation. For example, a `SIGKILL` sent
+in a `write()` system call does not guarantee that the data will not be written to the file.
+However, it does ensure that the process is terminated synchronously (and any threads will be
+stopped). In some cases it may be sufficient to ensure the process is stopped and the process does
+not handle the return of the call. To ensure the operation is not completed, though, the `Signal`
+action should be combined with the `Override` action.

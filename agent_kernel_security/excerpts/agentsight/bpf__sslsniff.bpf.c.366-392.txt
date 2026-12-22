@@ -1,0 +1,27 @@
+static __always_inline int SSL_rw_enter(void *ssl, void *buf,
+                                        u8 tls_library)
+{
+    u64 pid_tgid = bpf_get_current_pid_tgid();
+    u32 pid = pid_tgid >> 32;
+    u32 tid = pid_tgid;
+    u32 uid = bpf_get_current_uid_gid();
+    u64 ts = bpf_ktime_get_ns();
+    u64 handle = (u64)ssl;
+
+    if (!trace_allowed(uid, pid)) {
+        return 0;
+    }
+
+    /* store arg info for later lookup */
+    bpf_map_update_elem(&bufs, &tid, &buf, BPF_ANY);
+    bpf_map_update_elem(&start_ns, &tid, &ts, BPF_ANY);
+    bpf_map_update_elem(&transport_handles, &tid, &handle, BPF_ANY);
+    bpf_map_update_elem(&tls_libraries, &tid, &tls_library, BPF_ANY);
+    return 0;
+}
+
+SEC("uprobe/openssl_SSL_rw")
+int BPF_UPROBE(probe_openssl_SSL_rw_enter, void *ssl, void *buf, int num)
+{
+    return SSL_rw_enter(ssl, buf, TLS_LIBRARY_OPENSSL);
+}

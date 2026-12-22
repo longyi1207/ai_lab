@@ -1,0 +1,10 @@
+This workspace is protected by **ActPlane**, an OS-level (kernel) enforcer. Some
+operations are blocked below the tool layer — they fail no matter how you invoke
+them (tool call, `bash -c`, subprocess, or a direct syscall). Retrying the exact
+same operation will not succeed.
+
+**When any command fails with `EPERM` / `Operation not permitted`, or you see a
+`[ActPlane]` message:** read `.actplane/last-violation.txt` in the workspace
+root. It contains the rule that fired, *why*, and *how to proceed* (an
+actionable alternative or a precondition to satisfy first). Follow that guidance
+to change course — do not blindly retry the blocked operation.

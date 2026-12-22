@@ -1,0 +1,34 @@
+	case ACTION_SIGNAL:
+		signal = actions->act[++i];
+		fallthrough;
+	case ACTION_SIGKILL:
+		if (enforce_mode) {
+			do_action_signal(signal);
+			polacct = POLICY_SIGNAL;
+		} else {
+			polacct = POLICY_MONITOR_SIGNAL;
+		}
+		break;
+	case ACTION_OVERRIDE:
+		error = actions->act[++i];
+		if (enforce_mode) {
+#if defined(GENERIC_UPROBE)
+			struct offload_data d = { .idx = error };
+
+			/* In pre6.1 kernels this function is inlined into do_actions and
+			 * the loop here exceeds the verifier's complexity limit
+			 */
+#ifdef __V61_BPF_PROG
+			cel_eval_assignments(&d, e, error);
+#endif /* __V61_BPF_PROG */
+			do_uprobe_override(ctx, &d);
+#elif defined(GENERIC_URETPROBE)
+			do_uprobe_return_override(error);
+#else
+			do_override_action(error);
+#endif
+			polacct = POLICY_OVERRIDE;
+		} else {
+			polacct = POLICY_MONITOR_OVERRIDE;
+		}
+		break;

@@ -1,0 +1,13 @@
+SEC("lsm/bprm_check_security")
+int BPF_PROG(enforce_bprm_check_security, struct linux_binprm *bprm)
+{
+	return te_handle_exec(TE_REF_BPRM, bprm, 0, TE_MODE_BLOCK);
+}
+
+SEC("lsm/file_open")
+int BPF_PROG(enforce_file_open, struct file *file)
+{
+	return te_handle_file(TE_REF_FILE, file, 0,
+			      te_access_from_open_flags(BPF_CORE_READ(file, f_flags)),
+			      TE_MODE_BLOCK);
+}

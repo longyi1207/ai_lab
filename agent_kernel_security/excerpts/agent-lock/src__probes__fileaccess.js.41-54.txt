@@ -1,0 +1,14 @@
+export function configure(dir, comm = TARGET_COMM, audit = false) {
+  // target_prefix is a fixed char[PREFIX_MAX]; target_comm a char[16].
+  // DataSec.patch copies a JS string into a char[] (NUL-padded). _len is the
+  // count of meaningful prefix bytes the kernel compares against. Clamp to the
+  // buffer so an unusually long project path can't overflow the patch.
+  // audit_mode: when set, the hook emits decisions but never returns -EPERM.
+  const prefix = dir.length > PREFIX_MAX ? dir.slice(0, PREFIX_MAX) : dir;
+  knobs.patch({
+    target_prefix: prefix,
+    target_prefix_len: prefix.length,
+    target_comm: comm,
+    audit_mode: audit ? 1 : 0,
+  });
+}

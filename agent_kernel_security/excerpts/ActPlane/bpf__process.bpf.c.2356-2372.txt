@@ -1,0 +1,17 @@
+	action = te_effect_mode(mode, effect);
+	if (action != TE_MODE_UNSUPPORTED)
+		emit_violation(pid, rid, display ? display : target, 0,
+			       TE_OBJ_EXEC, 0, matched_domain_id, matched_labels,
+			       TOP_EXEC,
+			       action == TE_MODE_BLOCK ||
+				       (action == TE_MODE_KILL && mode == TE_MODE_BLOCK),
+			       action == TE_MODE_KILL, effect);
+	if (action == TE_MODE_BLOCK)
+		return -EPERM;
+	if (action == TE_MODE_KILL) {
+		bpf_send_signal(SIGKILL);
+		if (mode == TE_MODE_BLOCK)
+			return -EPERM;
+	}
+	return 0;
+}

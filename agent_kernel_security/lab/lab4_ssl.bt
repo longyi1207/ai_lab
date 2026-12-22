@@ -1,0 +1,12 @@
+/*
+ * Lab 4: read HTTPS plaintext by hooking SSL_write() in user space, before encryption.
+ * $1 = cgroup id of the toy agent.
+ */
+BEGIN { printf("READY\n"); }
+
+uprobe:/usr/lib/aarch64-linux-gnu/libssl.so.3:SSL_write
+/cgroup == $1/
+{
+    printf("SSL_write pid=%d comm=%s len=%d\n---- first 80 bytes of plaintext ----\n%s\n-------------------------------------\n",
+           pid, comm, arg2, str(arg1, arg2 < 80 ? arg2 : 80));
+}

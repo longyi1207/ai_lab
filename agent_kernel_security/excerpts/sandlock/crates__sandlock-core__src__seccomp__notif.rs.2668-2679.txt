@@ -1,0 +1,12 @@
+    // Path strings are deliberately NOT extracted: the kernel re-reads
+    // user-memory pointers after Continue, so any path-string-based
+    // decision is racy (issue #27). Path-based access control belongs
+    // in static Landlock rules.
+    //
+    // argv IS extracted for allowed execve/execveat notifications: it is
+    // read unfrozen, and the exec continues only if a re-read under the
+    // freeze still matches it.
+    //
+    // Network fields are TOCTOU-safe because connect/sendto/bind are
+    // performed on-behalf via pidfd_getfd; the kernel never re-reads
+    // child memory for those syscalls.

@@ -1,0 +1,25 @@
+SEC("lsm/file_open")
+int BPF_PROG(on_file_open, struct file *file, int ret)
+{
+	if (ret != 0)
+		return ret; // respect an earlier LSM denial
+
+	__u32 zero = 0;
+	__u32 tgid = bpf_get_current_pid_tgid() >> 32;
+	struct jail_cfg *cfgbuf = bpf_map_lookup_elem(&cfg_scratch, &zero);
+	if (!cfgbuf)
+		return 0;
+	struct jail_cfg *cfg = jail_for_current(tgid, cfgbuf);
+	if (!cfg)
+		return 0; // not a jailed process — never interfere
+
+	// Resolve the path into a STACK buffer. bpf_d_path into a stack buffer is
+	// what actually enforces; reading the path from a map-value pointer did not.
+	char path[JPATH_MAX] = {};
+	long n = bpf_d_path(&file->f_path, path, sizeof(path));
+	if (n < 0)
+		return 0; // couldn't resolve — don't block on uncertainty
+
+	int in_bounds = under_prefix(path, cfg);
+	int system = !in_bounds && is_system_path(path);
+	int escape = !in_bounds && !system;

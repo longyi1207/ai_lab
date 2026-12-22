@@ -1,0 +1,45 @@
+SEC("lsm.s/bprm_creds_from_file")
+int BPF_PROG(
+    bpfj_jailer_exec,
+    struct linux_binprm* bprm,
+    struct file* file,
+    int lsm_ret) {
+  if (lsm_ret) {
+    // The exec is being refused, so there is nothing to enroll.
+    return lsm_ret;
+  }
+
+  if (!bpfj_generation_is_active()) {
+    return 0;
+  }
+
+  if (!bpfj_enroll_from_xattr) {
+    return 0;
+  }
+
+  BPFJ_SCRATCH_GUARD(struct bpfj_role_id, role_id);
+  if (!role_id) {
+    BPFJ_LOG_ERR(ENOMEM, "No scratch slot to read an xattr role id");
+    return -ENOMEM;
+  }
+
+  struct bpf_dynptr role_id_ptr;
+  bpf_dynptr_from_mem(role_id, sizeof(*role_id), 0, &role_id_ptr);
+  if (bpf_get_file_xattr(file, BPFJ_EXEC_POLICY_XATTR, &role_id_ptr) < 0) {
+    // No policy xattr, so this binary does not enroll.
+    return 0;
+  }
+
+  // A replace snapshots every old-arena pod before backfilling task storage.
+  // Refuse an exec that would allocate a new pod between those two operations;
+  // allowing the binary through without its xattr role would be a bypass.
+  if (bpfj_replacement_is_frozen()) {
+    BPFJ_LOG_ERR(EBUSY, "Exec enrollment blocked while replacing the jailer");
+    return -EBUSY;
+  }
+
+  const struct bpfj_role_policy __arena* policy = bpfj_policy_lookup(role_id);
+  if (!policy) {
+    BPFJ_LOG_ERR(EINVAL, "Role id %s from xattr is not in policy", role_id->id);
+    return -EINVAL;
+  }

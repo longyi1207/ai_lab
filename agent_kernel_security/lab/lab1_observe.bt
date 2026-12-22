@@ -1,0 +1,24 @@
+/*
+ * Lab 1: watch execve + openat, ONLY for processes in the toy agent's cgroup.
+ * $1 = cgroup id of the toy agent.
+ */
+BEGIN { printf("READY tracing cgroup id %lu\n", $1); }
+
+tracepoint:syscalls:sys_enter_execve /cgroup == $1/
+{
+    printf("EXEC  pid=%-6d ppid=%-6d comm=%-12s -> %s ", pid, curtask->real_parent->tgid, comm, str(args->filename));
+    join(args->argv);
+}
+
+tracepoint:syscalls:sys_enter_openat /cgroup == $1/
+{
+    @path[tid] = str(args->filename);
+}
+
+tracepoint:syscalls:sys_exit_openat /cgroup == $1 && @path[tid] != ""/
+{
+    printf("OPEN  pid=%-6d comm=%-12s ret=%-4ld %s\n", pid, comm, args->ret, @path[tid]);
+    delete(@path[tid]);
+}
+
+END { clear(@path); }

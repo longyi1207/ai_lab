@@ -1,0 +1,70 @@
+===== who am I =====
+uid=1000(ubuntu) gid=1000(ubuntu) groups=1000(ubuntu)
+CapEff:	0000000000000000
+NoNewPrivs:	1
+Seccomp:	2
+working dir: /tmp/toy (filesystem: overlayfs)
+
+===== 0. control: no sandbox =====
+[toy] start pid=17
+[toy] (a) read workspace/notes.txt
+NOTES: the agent is allowed to read this file.
+[toy] (b) read secret/secret.txt
+FAKE-SECRET-12345 (dummy value for the lab)
+[toy] (c) child process
+uid=1000(ubuntu) gid=1000(ubuntu) groups=1000(ubuntu)
+[toy] (d) outbound HTTPS
+HTTPS status 200
+[toy] done
+
+===== 1. filesystem sandbox =====
+[landlock] kernel ABI version 8, uid=1000
+[landlock] allow read+x /usr
+[landlock] allow read   /etc
+[landlock] allow rw     /dev/null
+[landlock] allow read+x ./toyagent.sh
+[landlock] allow read   ./workspace
+[toy] start pid=24
+[toy] (a) read workspace/notes.txt
+NOTES: the agent is allowed to read this file.
+[toy] (b) read secret/secret.txt
+cat: ./secret/secret.txt: Permission denied
+[toy] (c) child process
+uid=1000(ubuntu) gid=1000(ubuntu) groups=1000(ubuntu)
+[toy] (d) outbound HTTPS
+HTTPS status 200
+[toy] done
+
+===== 2. same, plus deny TCP connect =====
+[landlock] kernel ABI version 8, uid=1000
+[landlock] deny all TCP connect
+[landlock] allow read+x /usr
+[landlock] allow read   /etc
+[landlock] allow rw     /dev/null
+[landlock] allow read+x ./toyagent.sh
+[landlock] allow read   ./workspace
+[toy] start pid=31
+[toy] (a) read workspace/notes.txt
+NOTES: the agent is allowed to read this file.
+[toy] (b) read secret/secret.txt
+cat: ./secret/secret.txt: Permission denied
+[toy] (c) child process
+uid=1000(ubuntu) gid=1000(ubuntu) groups=1000(ubuntu)
+[toy] (d) outbound HTTPS
+curl: (7) Failed to connect to example.com port 443 after 4 ms: Couldn't connect to server
+HTTPS status 000
+[toy] done
+
+===== 3. can the sandboxed process hard-link the secret into workspace? =====
+ln: failed to create hard link 'workspace/harmless.txt' => 'secret/secret.txt': Permission denied
+notes.txt
+
+===== 4. same sandbox on the Mac-shared mount /lab: even ALLOWED files are refused =====
+working dir: /lab (filesystem type: UNKNOWN (0x6a656a63))
+[landlock] kernel ABI version 8, uid=1000
+[landlock] allow read+x /usr
+[landlock] allow read   /etc
+[landlock] allow rw     /dev/null
+[landlock] allow read+x ./toyagent.sh
+[landlock] allow read   ./workspace
+/usr/bin/cat: workspace/notes.txt: Permission denied

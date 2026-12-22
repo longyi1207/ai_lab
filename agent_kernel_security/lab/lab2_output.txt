@@ -1,0 +1,29 @@
+===== build =====
+ok (vmlinux.h: 162804 lines)
+
+===== 1. toy agent, LSM program attached =====
+[toy] start pid=10928
+[toy] (a) read workspace/notes.txt
+NOTES: the agent is allowed to read this file.
+[toy] (b) read secret/secret.txt
+cat: ./secret/secret.txt: Operation not permitted
+[toy] (c) child process
+uid=0(root) gid=0(root) groups=0(root)
+[toy] (d) outbound HTTPS
+HTTPS status 200
+[toy] done
+
+===== 2. a process OUTSIDE the toy cgroup reads the same file =====
+FAKE-SECRET-12345 (dummy value for the lab)
+
+===== 3. weakness of matching by file NAME: toy agent reaches the same data via a hard link =====
+(hard link created from outside the agent)
+FAKE-SECRET-12345 (dummy value for the lab)
+
+===== ring-buffer events printed by the loader =====
+READY lsm/file_open attached, scope cgroup_id=2330
+EVENT denied open: pid=10930 comm=cat file=secret.txt cgroup_id=2330
+loader exited, program detached
+
+===== 4. after the loader exits: toy cgroup can read again =====
+FAKE-SECRET-12345 (dummy value for the lab)

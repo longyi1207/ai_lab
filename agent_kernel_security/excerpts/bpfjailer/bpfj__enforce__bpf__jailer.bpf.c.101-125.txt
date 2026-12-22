@@ -1,0 +1,25 @@
+  // Seeding with the parent's value is the clone.
+  struct bpfj_pid_data* child_pid_data =
+      bpfj_set_pid_data_in(&bpfj_task_map, child, pid_data);
+  if (!child_pid_data) {
+    // Release only what this call took, so a failed clone is reference
+    // neutral; a leak here pins the pod for the life of the host.
+    for (int i = 0; i < BPFJ_MAX_POD_PER_PID; ++i) {
+      if (!(incremented & (__u8)(1 << i))) {
+        continue;
+      }
+
+      struct bpfj_pod __arena* pod = pods[i];
+      if (pod) {
+        bpfj_pod_refs_dec(pod);
+      }
+    }
+
+    // Allow the fork rather than deny it, as the internal jailer does.
+    BPFJ_LOG_ERR(
+        ENOMEM, "Failed to clone pod data on fork for pid %d", parent->tgid);
+  } else {
+    struct bpfj_event* ev = bpfj_event_reserve(
+        BPFJ_EVENT_JAILER, bpfj_get_primary_pod(pid_data), child);
+    bpfj_event_submit(ev);
+  }

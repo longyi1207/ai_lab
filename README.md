@@ -26,6 +26,14 @@ Small, readable scripts for training, inference, and interpretability: causal se
 from scratch, KV-cache speedup measurement, and a logit-lens walk through a real GPT-2's layers.
 See [`transformer_lab/README.md`](transformer_lab/README.md).
 
+### [`agent_kernel_security/`](agent_kernel_security/) — kernel-level AI-agent security, from zero (in Chinese)
+
+A learning deck on how AI agents are monitored and contained at the OS layer: eBPF and BPF-LSM,
+Landlock/seccomp sandboxes, harness hooks and guard models, and how the layers join. Includes annotated
+code reading of seven open-source projects, four runnable labs, and an assessment of whether a new
+open-source project is worth building here.
+Deck: [`agent_kernel_security/notes.pdf`](agent_kernel_security/notes.pdf).
+
 ### [`compute_pause_verification/`](compute_pause_verification/) — verifiable AI slowdown briefing + a red-teamed detector
 
 A self-contained PDF/HTML briefing on public research for **Claim A** compute monitoring

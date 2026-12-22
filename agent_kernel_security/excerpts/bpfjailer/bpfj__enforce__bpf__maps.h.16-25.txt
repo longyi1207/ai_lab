@@ -1,0 +1,10 @@
+// Which pods a task belongs to. Every task carries its own entry, threads
+// included, unlike the internal jailer's leader-only model
+// (bpf_enforcer_constraints.md), so a thread that execs keeps its entry through
+// de_thread() and the task carrying the jail never dies under the survivor.
+struct {
+  __uint(type, BPF_MAP_TYPE_TASK_STORAGE);
+  __uint(map_flags, BPF_F_NO_PREALLOC);
+  __type(key, int);
+  __type(value, struct bpfj_pid_data);
+} bpfj_task_map SEC(".maps");

@@ -1,0 +1,8 @@
+pub fn binary_embeds_ssl(path: &str) -> bool {
+    use std::io::Read;
+    const NEEDLES: &[&[u8]] = &[
+        b"SSL_write",
+        b"BoringSSLError",
+        b"OPENSSL_internal",
+        b"grok-cli",
+    ];

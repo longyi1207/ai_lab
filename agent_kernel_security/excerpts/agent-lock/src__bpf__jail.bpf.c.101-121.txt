@@ -1,0 +1,21 @@
+// Does `path` start with `pfx` (a NUL-terminated literal, at most `cap` bytes)?
+static __always_inline int has_prefix(const char *path, const char *pfx, int cap)
+{
+#pragma unroll
+	for (int i = 0; i < cap; i++) {
+		char c = pfx[i];
+		if (c == '\0') {
+			// Prefix fully matched. If the prefix itself ends with '/'
+			// (e.g. "/usr/"), the directory boundary is already encoded
+			// and path[i] can be anything. Otherwise (e.g. "/etc/ld.so"),
+			// path[i] must be at a component boundary.
+			if (i > 0 && pfx[i-1] == '/')
+				return 1;
+			char pc = path[i];
+			return (pc == '\0' || pc == '/') ? 1 : 0;
+		}
+		if (path[i] != c)
+			return 0;
+	}
+	return 1;
+}

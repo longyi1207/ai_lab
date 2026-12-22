@@ -1,0 +1,6 @@
+#define N_SYS 10
+#define SYS_W 16
+static const char sys_prefixes[N_SYS][SYS_W] = {
+	"/usr/", "/lib/", "/lib64/", "/bin/", "/sbin/",
+	"/etc/localtime", "/dev/", "/proc/", "/sys/", "/tmp/",
+};

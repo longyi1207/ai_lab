@@ -1,0 +1,8 @@
+volatile char target_prefix[PREFIX_MAX] = "/\x00uninitialized";
+volatile __u32 target_prefix_len = 1;
+volatile char target_comm[TASK_COMM_LEN] = "omp";
+// Audit mode: when == 1, the hook still classifies and emits every decision for
+// the dashboard but NEVER returns -EPERM (watch what would be blocked, jail
+// effectively off). Initialized non-zero (0xFF = "enforce") so it lands in
+// .data, not .bss, where DataSec.patch can reach it. JS patches 0/1.
+volatile __u32 audit_mode = 0xFF;

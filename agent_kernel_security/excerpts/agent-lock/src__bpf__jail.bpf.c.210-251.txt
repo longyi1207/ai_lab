@@ -1,0 +1,42 @@
+// Does the current process's comm match the configured target?
+static __always_inline int comm_matches(void)
+{
+	char comm[TASK_COMM_LEN];
+	bpf_get_current_comm(&comm, sizeof(comm));
+#pragma unroll
+	for (int i = 0; i < TASK_COMM_LEN; i++) {
+		char t = target_comm[i];
+		if (t == '\0')
+			return 1;
+		if (comm[i] != t)
+			return 0;
+	}
+	return 1;
+}
+
+// Resolve the jail config for the current process. A process is jailed if its
+// tgid is in the `jailed` map (root written by JS, or a child propagated at
+// fork) OR its comm matches the target. On a comm match we ENROLL it into the
+// `jailed` map (keyed by tgid) so that sched_process_fork propagates membership
+// to children — without this write, a child the agent execs (e.g. `cat`) has a
+// different comm and would never be covered. `out` is scratch used to build the
+// value. NULL means "not a jailed process".
+static __always_inline struct jail_cfg *jail_for_current(__u32 tgid, struct jail_cfg *out)
+{
+	struct jail_cfg *cfg = bpf_map_lookup_elem(&jailed, &tgid);
+	if (cfg)
+		return cfg;
+	if (!comm_matches() || target_prefix_len == 0 || target_prefix_len > PREFIX_MAX)
+		return NULL;
+	// Copy the .data prefix byte-by-byte (indexed volatile reads). A bulk
+	// __builtin_memcpy from a casted volatile array let the compiler collapse
+	// the .data section to size 0.
+#pragma unroll
+	for (int i = 0; i < PREFIX_MAX; i++)
+		out->prefix[i] = target_prefix[i];
+	out->prefix_len = target_prefix_len;
+	// Enroll the root so children inherit the jail at fork.
+	bpf_map_update_elem(&jailed, &tgid, out, BPF_ANY);
+	struct jail_cfg *stored = bpf_map_lookup_elem(&jailed, &tgid);
+	return stored ? stored : out;
+}
