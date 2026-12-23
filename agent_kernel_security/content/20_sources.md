@@ -30,6 +30,7 @@ toc: 来源
 | [eunomia-bpf/ActPlane](https://github.com/eunomia-bpf/ActPlane) | 3f93698512 | MIT | 第 8 章 |
 | [multikernel/sandlock](https://github.com/multikernel/sandlock) | ffe7ff2c56 | Apache-2.0 | 第 9 章 |
 | [anthropic-experimental/sandbox-runtime](https://github.com/anthropic-experimental/sandbox-runtime) | 49abe53d05 | Apache-2.0 | 第 9 章 |
+| [nolabs-ai/nono](https://github.com/nolabs-ai/nono) | d51bd46bab | Apache-2.0 | 第 11b 章 |
 
 这些代码只读过，没有编译和运行。第 6 章列出的 agent-lock 的几个漏洞是读代码得出的推断，没有实测。
 
@@ -54,6 +55,7 @@ toc: 来源
 - King 等（Amazon），ACE 语料：arXiv 2609.28915。〔按章节读过〕
 - guardscope：arXiv 2611.15223。〔按章节读过〕
 - Tether：arXiv 2611.25599。〔按章节读过〕
+- Agent-Warden：arXiv 2609.38245。〔读过全文〕
 - Kairos：arXiv 2610.18457；ContractWarden：arXiv 2609.38248；IntentCap；ZTAC：arXiv 2610.14488。〔多数只读过摘要和部分章节〕
 - “Who Guards the Guard?”：arXiv 2612.22175。〔读过〕
 
@@ -70,6 +72,7 @@ toc: 来源
 - NVIDIA OpenShell、Microsoft MXC、Agent Hooks 和 Agent Control Specification、AARTS、Open Secure AI Alliance。〔读过仓库说明或公告〕
 - Apollo Research Watcher 的网站和文档；AgentDoG 的仓库和论文。〔读过〕
 - Sysdig、CrowdStrike、Falco Prempti、Datadog 的产品材料。〔读过厂商页面，功能是否正式发布不完全确定〕
+- 加州政府运营局，《AI Safety in 2026 and Beyond》（2026-11-16）。〔读过关于日志的段落〕
 - Seldon Lab，Request for Startups Batch 02。<https://seldonlab.com/rfs> 〔读过〕
 
 **社交媒体**

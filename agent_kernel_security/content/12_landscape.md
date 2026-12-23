@@ -13,7 +13,7 @@ toc: 全景
 
 ### 12.1 一张位置图
 
-前面八章讲的东西可以用两个问题来分类。
+前面几章讲的东西可以用两个问题来分类。
 
 横轴问：它懂不懂 agent 的意图？分三档。完全不懂，只看进程、文件、网络。靠框架钩子或网关懂。把意图和内核事件接上了。
 
@@ -59,7 +59,9 @@ toc: 全景
 | AgentSight | 抓模型流量的明文，加系统事件 | 否 | 开源，840 star | UCSC，eunomia-bpf |
 | MCPSpy | 抓 MCP 消息 | 否 | 个人项目，524 star | 个人 |
 | logira | 记录和检测 | 否 | 个人项目，82 star | 个人 |
-| Agent-Warden | 进程和文件的溯源记录 | 否 | 论文 | arXiv 2609.38245 |
+| Agent-Warden | 进程和文件的溯源记录，能跨进程顺着文件追 | 否 | 论文，没看到代码 | 中国科大，长城科技；arXiv 2609.38245 |
+
+AgentSight 和 Agent-Warden 的做法，连同 Sysdig 和 nono，在[第 11b 章](#forensics)逐个讲过。
 
 #### 四、把意图接到内核的论文原型
 
@@ -83,7 +85,7 @@ Claude Code 沙箱、Codex 沙箱、OpenShell、MXC、nono、sandlock、GKE Agen
 
 | 系统 | 意图在哪拦 | 内核一侧做什么 | 成熟度 |
 |---|---|---|---|
-| Sysdig AI Defense | 框架钩子：拦截、交给人确认 | 进程一启动就杀 | 2026-11-04 发布 macOS 和 Windows 版；Linux 状态没说 |
+| Sysdig AI Defense | 框架钩子：拦截、交给人确认 | 进程一启动就杀 | 2026-11-04 发布 macOS 和 Windows 版；博客说也支持 Linux 和 Kubernetes |
 | Falco Prempti | Claude Code 钩子接 Falco 规则 | 无 | 实验性，237 star |
 | CrowdStrike Falcon AIDR | 各框架的钩子 | 没查到 | 只有二手材料 |
 | Datadog AI Guard | SDK、网关或 HTTP 接口 | 另一个产品做检测 | coding agent 保护在预览 |
@@ -188,7 +190,7 @@ Sysdig 那一行的“否”要多说一句：它的首份报告写明，数据�
 
 :::todo
 - 安全厂商那张表来自带摘要功能的抓取工具读到的页面，引文对外使用前要再核。AccuKnox 和 Upwind 的官方页面打不开，用的是第三方转述。CrowdStrike 只有搜索摘要。
-- 厂商没有公开的文档都看不到，所以“页面没提 eBPF”不等于“没用 eBPF”。Sysdig 在 Linux 上是不是用 eBPF，它的页面没说。
+- 厂商没有公开的文档都看不到，所以“页面没提 eBPF”不等于“没用 eBPF”。Sysdig 在 Linux 上是不是用 eBPF，它的页面没说；Linux 版是否已经正式可用，博客和新闻稿的说法不一致。
 - Argus、ContractWarden、Tether、ZTAC、ORBIT 的代码是否放出，没有逐个核实。Kairos 的仓库存在，没有试跑。
 - OpenAI 和 AISI 的事件技术报告是按章节检索读的，没有通读。
 - 位置图是按公开材料归的类，一个系统常常跨格。

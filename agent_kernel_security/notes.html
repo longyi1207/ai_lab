@@ -283,6 +283,7 @@
   <a href="#no-ebpf"><span class="num">9</span>不用 eBPF 的一派</a>
   <a href="#intent"><span class="num">10</span>意图层</a>
   <a href="#join"><span class="num">11</span>两层怎么接</a>
+  <a href="#forensics"><span class="num">11b</span>事后取证：四个系统</a>
   <a href="#landscape"><span class="num">12</span>全景</a>
 <div class="grp">判断</div>
   <a href="#linux"><span class="num">13</span>“Linux of AI Security”</a>
@@ -306,7 +307,7 @@
   <p>先讲结论（第 0 章），再补基础（第 1–5 章），然后读真实代码（第 6–8 章）、看其他几层（第 9–12 章），最后回到判断（第 13–16 章）和动手（第 17–18 章）。
   图在前，代码摘录都标了仓库、行号和 commit，来源在每章末尾。</p>
   <p class="meta">2026-12-22 · 只用公开来源 · 四个实验在 Docker Desktop 的 Linux 7.0 内核上实际跑过 · 重新生成：python3 build_notes.py --pdf</p>
-  <div class="printtoc"><h3>目录</h3><ol><li><span class="num">0</span>结论先行，以及怎么读</li><li><span class="num">1</span>问题：agent 为什么难管</li><li><span class="num">2</span>一张总图：一次动作要过几道关</li><li><span class="num">3</span>操作系统速成：进程、系统调用、内核</li><li><span class="num">4</span>eBPF 从零讲</li><li><span class="num">5</span>用 eBPF 拦：BPF-LSM 和几种“拦”</li><li><span class="num">6</span>读代码一：agent-lock，329 行的完整例子</li><li><span class="num">7</span>读代码二：BpfJailer 和 Tetragon</li><li><span class="num">8</span>读代码三：AgentSight 和 ActPlane</li><li><span class="num">9</span>不用 eBPF 的一派：Landlock、seccomp、沙箱</li><li><span class="num">10</span>意图层：框架钩子、网关、检查员模型</li><li><span class="num">11</span>两层怎么接起来</li><li><span class="num">12</span>全景：谁在哪个位置</li><li><span class="num">13</span>“Linux of AI Security”说的是什么</li><li><span class="num">14</span>技术上可能吗</li><li><span class="num">15</span>eBPF 是不是关键技术</li><li><span class="num">16</span>该不该做：方向评审</li><li><span class="num">17</span>动手：四个已经跑通的实验</li><li><span class="num">18</span>学习路线</li><li><span class="num">19</span>术语表</li><li><span class="num">20</span>来源和核实状态</li></ol></div>
+  <div class="printtoc"><h3>目录</h3><ol><li><span class="num">0</span>结论先行，以及怎么读</li><li><span class="num">1</span>问题：agent 为什么难管</li><li><span class="num">2</span>一张总图：一次动作要过几道关</li><li><span class="num">3</span>操作系统速成：进程、系统调用、内核</li><li><span class="num">4</span>eBPF 从零讲</li><li><span class="num">5</span>用 eBPF 拦：BPF-LSM 和几种“拦”</li><li><span class="num">6</span>读代码一：agent-lock，329 行的完整例子</li><li><span class="num">7</span>读代码二：BpfJailer 和 Tetragon</li><li><span class="num">8</span>读代码三：AgentSight 和 ActPlane</li><li><span class="num">9</span>不用 eBPF 的一派：Landlock、seccomp、沙箱</li><li><span class="num">10</span>意图层：框架钩子、网关、检查员模型</li><li><span class="num">11</span>两层怎么接起来</li><li><span class="num">11b</span>只记不拦：事后还原，以及四个系统怎么做</li><li><span class="num">12</span>全景：谁在哪个位置</li><li><span class="num">13</span>“Linux of AI Security”说的是什么</li><li><span class="num">14</span>技术上可能吗</li><li><span class="num">15</span>eBPF 是不是关键技术</li><li><span class="num">16</span>该不该做：方向评审</li><li><span class="num">17</span>动手：四个已经跑通的实验</li><li><span class="num">18</span>学习路线</li><li><span class="num">19</span>术语表</li><li><span class="num">20</span>来源和核实状态</li></ol></div>
 </header>
 
 <section id="tldr">
@@ -322,7 +323,7 @@
 <li>出问题的主要位置不在内核。Berkeley 在 2026-12-22 发布的审计里，九个开源 agent 沙箱一共 198 个安全问题，其中 170 个出在沙箱自己的策略、执行代码和外围服务上。作者的结论是加固内核修不好这些。</li>
 <li>开发者用 agent 最多的机器是 macOS 和 Windows 笔记本，eBPF 在那里用不上。</li>
 </ol>
-<p>站得住的窄版本是：<strong>一个内核事实记录器</strong>，在 Linux 上把内核看到的事件和 agent 的工具调用对上号；再加<strong>一个对比实验</strong>，看监控方拿到这份数据之后，面对会躲的 agent 能多发现多少。详见<a href="#decision">第 16 章</a>。</p>
+<p>站得住的窄版本是：<strong>一个内核事实记录器</strong>，在 Linux 上把内核看到的事件和 agent 的工具调用对上号；再加<strong>一个对比实验</strong>，看监控方拿到这份数据之后，面对会躲的 agent 能多发现多少。这个记录器的第一用途是<strong>事后取证</strong>：不拦，只保证出事之后能还原经过。现有的四个相关系统各做了一块，见<a href="#forensics">第 11b 章</a>；方向上的取舍见<a href="#decision">第 16 章</a>。</p>
 <p><strong>问题二：这和“Linux of AI Security”的想法不谋而合吗？</strong></p>
 <p>精神相通，对象不同。这个说法出自 Seldon Lab 2025 年 12 月的创业方向征集，原文指的是 agent 和 agent 之间互信、信誉、防连锁故障的开放协议，和 Linux 内核无关。“做一个各家都能接的内核层底座”是另一件事。而这另一件事的每一块，现在都有大公司或基金会在做。详见<a href="#linux">第 13 章</a>。</p>
 <p>这个设想里有一点是对的：Apollo 的 Watcher、AgentDoG 这类上层检查系统，现在都只看 agent 自己报上来的对话记录，拿不到操作系统层的事实。这是一个真实的空当。它比“公共底座”小得多。</p>
@@ -3253,7 +3254,7 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 <li>MXC：<a href="https://github.com/microsoft/mxc">仓库</a>，<a href="https://blogs.windows.com/windowsdeveloper/2026/10/07/microsoft-execution-containers-policy-driven-containment-for-ai-agents/">正式发布公告</a>（经摘要工具读取）。</li>
 <li>macOS：Apple <a href="https://developer.apple.com/documentation/endpointsecurity">Endpoint Security 文档</a>；本机 <code>man sandbox-exec</code>。Windows：<a href="https://github.com/microsoft/ebpf-for-windows">ebpf-for-windows</a>、<a href="https://github.com/microsoft/ntosebpfext">ntosebpfext</a>。</li>
 <li>gVisor：<a href="https://gvisor.dev/docs/architecture_guide/platforms/">架构文档</a>；Firecracker：<a href="https://firecracker-microvm.github.io/">官网</a>。</li>
-<li>nono：<a href="https://nono.sh">nono.sh</a>，子代理读的。</li>
+<li>nono：<a href="https://github.com/nolabs-ai/nono">仓库</a>，读过文档和审计部分的代码，详见<a href="#forensics">第 11b 章</a>。</li>
 </ul>
 </div>
 
@@ -3575,7 +3576,7 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 <defs>
 <marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" style="fill:var(--ink-faint)"/></marker>
 <marker id="ahi" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" style="fill:var(--accent)"/></marker>
-</defs><text x="24" y="22" class="h">同一批 agent 会话，两本账对不上（Sysdig 首份报告：1 家公司、300 多台设备、1 个月）</text><rect x="40" y="50" width="290" height="150" rx="4" class="box"/><text x="51" y="69" class="t">agent 自己的日志</text><text x="51" y="86" class="s">记了 37.4 万次工具调用</text><rect x="390" y="50" width="290" height="150" rx="4" class="hi"/><text x="401" y="69" class="t">内核看到的</text><text x="401" y="86" class="s">记了 260 万个进程</text><text x="54" y="112" class="t">12% 的会话，</text><text x="54" y="130" class="s">内核一侧没有记录</text><text x="54" y="162" class="ly">（内核这边也会漏）</text><text x="404" y="112" class="t">20% 的会话，</text><text x="404" y="130" class="s">agent 日志里一次工具调用都没有</text><text x="404" y="154" class="t">读凭证文件的动作，</text><text x="404" y="172" class="s">82% 在 agent 日志里找不到</text><text x="24" y="226" class="s">平均每次工具调用背后大约有 7 个进程。数字是厂商自报的，没有独立复核。</text></svg><p class="cap">这是“为什么需要内核这一层”最直接的证据，也是“为什么光有内核不够”的证据：两边都不完整。</p></div>
+</defs><text x="24" y="22" class="h">同一批 agent 会话，两本账对不上（Sysdig 首份报告：1 家公司、300 多台设备、1 个月）</text><rect x="40" y="50" width="290" height="150" rx="4" class="box"/><text x="51" y="69" class="t">agent 自己的日志</text><text x="51" y="86" class="s">记了 37.4 万次工具调用</text><rect x="390" y="50" width="290" height="150" rx="4" class="hi"/><text x="401" y="69" class="t">内核看到的</text><text x="401" y="86" class="s">记了 260 万个进程</text><text x="54" y="112" class="t">12% 的会话，</text><text x="54" y="130" class="s">内核一侧没有记录</text><text x="54" y="162" class="ly">（多数不启动新进程）</text><text x="404" y="112" class="t">20% 的会话，</text><text x="404" y="130" class="s">agent 日志里一次工具调用都没有</text><text x="404" y="154" class="t">读凭证文件的动作，</text><text x="404" y="172" class="s">82% 在 agent 日志里找不到</text><text x="24" y="226" class="s">平均每次工具调用背后大约有 7 个进程。数字是厂商自报的，没有独立复核。</text></svg><p class="cap">这是“为什么需要内核这一层”最直接的证据，也是“为什么光有内核不够”的证据：两边都不完整。</p></div>
 <p>两本账往两个方向都对不上：</p>
 <ul>
 <li>内核看到有 agent 会话在跑，其中 20% 在 agent 日志里一次工具调用都没有。</li>
@@ -3583,7 +3584,7 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 <li>反过来，agent 日志里的会话，有 12% 在内核一侧没有记录。</li>
 </ul>
 <p>这些是厂商自报的数字，只有一家公司，没有人独立复核过。同一份报告还写明，这一个月里没有任何动作被拦下来，所以它说明的是“看”，不说明“拦”。</p>
-<p>对不上的原因有三类。一次工具调用会散成一串进程，平均大约 7 个。有些动作根本不走工具调用（<a href="#intent">第 10 章</a>的盲区清单）。内核这边也会漏：传感器装晚了、事件丢了、有的机器没装。</p>
+<p>对不上的原因有三类。一次工具调用会散成一串进程，平均大约 7 个。有些动作根本不走工具调用（<a href="#intent">第 10 章</a>的盲区清单）。反过来那 12%，报告的解释是这些会话只做了 MCP 调用、读文件和改文件，由 agent 主程序自己完成，本来就不启动新进程。没装传感器的机器，内核一侧当然也没有记录。</p>
 <p>所以“接起来”有一个具体的含义，就是能回答两个方向的问题：</p>
 <ul>
 <li>从下往上：内核里这次 <code>connect()</code>，是哪一次工具调用、哪一句指令引起的？</li>
@@ -3763,7 +3764,7 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 <li>英国 AISI 的后续工作（arXiv 2612.03862）给沙箱逃逸任务加了一个检查员，但检查员只看动作不看系统调用，而且命令的输出是模型模拟的。在最容易的两档任务上，Mythos 5.2 有 45% 的回合逃出去而没被发现。</li>
 </ul>
 <p>在这次检索的范围内，没有找到这样一项工作：让一个会适应的 agent 去攻几种已经发布的操作系统级防护，同时比较检查员“有内核证据”和“没有内核证据”时的差别。King 等人看到的那个提升，在对手知道有人看系统调用之后还剩多少，现在没有人知道。</p>
-<p>这个空白是不是值得去填，<a href="#decision">第 16 章</a>再讨论。</p>
+<p>这个空白是不是值得去填，<a href="#decision">第 16 章</a>再讨论。在那之前，<a href="#forensics">下一章</a>先换一个角度：如果不求当场拦住，只求事后说得清，这些系统做到了哪一步。</p>
 <div class="note t-key"><span class="label">记住这几点</span><ul>
 <li>两本账往两个方向都对不上：agent 日志漏掉内核看到的事，内核也漏掉 agent 日志里的会话。</li>
 <li>四种接法：读加密前的明文、事后对账、框架把编号递下来、把意图编译成权限。前两种给不出因果，第三种要框架配合，第四种半年里出了七篇论文。</li>
@@ -3795,6 +3796,460 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 </div>
 
 </section>
+<section id="forensics">
+  <div class="kicker">取证</div>
+  <h2><span class="n">11b.</span>只记不拦：事后还原，以及四个系统怎么做</h2>
+  <p class="dek">换一个目标：不在当场拦，而是保证出事之后说得清。先讲这件事要满足什么，再把 AgentSight、Sysdig、nono、Agent-Warden 四个系统逐个讲细，最后看还缺哪一块。</p>
+<div class="note t-ask"><span class="label">这一章回答</span><p>不拦截、只把 agent 做过的事可靠地记下来，算不算一个成立的用途？AgentSight、Sysdig、nono、Agent-Warden 各自记什么、怎么记、记下来的东西能信到什么程度？</p>
+</div>
+<h3 id="s11b-1"><span class="sn">11b.1</span> 为什么“只记不拦”是一件单独的事</h3>
+<p><a href="#problem">第 1 章</a>把监控加控制拆成四个动作：看、拦、问、记。前面各章大多在讲“拦”和“问”。这一章只讲“记”，加上它的后半截：出事之后用这些记录还原经过。这件事通常叫<strong>取证</strong>（forensics）。</p>
+<p>它和拦截的要求很不一样：</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th></th>
+<th>当场拦截</th>
+<th>事后取证</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>要不要事先写规则</td>
+<td>要，而且要写对</td>
+<td>不用，先都记下来</td>
+</tr>
+<tr>
+<td>判断错了的代价</td>
+<td>误拦，agent 干不了活</td>
+<td>几乎没有，多记了一条</td>
+</tr>
+<tr>
+<td>有多少时间做判断</td>
+<td>微秒到秒</td>
+<td>几小时到几天，可以请人和大模型一起看</td>
+</tr>
+<tr>
+<td>最怕什么</td>
+<td>规则漏了一种走法</td>
+<td>记录缺了一段，或者被人改过</td>
+</tr>
+<tr>
+<td>对 eBPF 合不合适</td>
+<td>只能放行或拒绝，不会停下来问</td>
+<td>正好用上它最强的一面：看得全，不用改 agent</td>
+</tr>
+</tbody>
+</table></div>
+<p>所以取证是一个成立的用途。<a href="#enforce">第 5 章</a>讲过的那些 eBPF 做不好的事（判断意图、停下来问人），在这里都不需要。</p>
+<p>代价也要说清楚：它<strong>不阻止任何损失</strong>。凭证被偷走之后，取证能告诉你是怎么偷的、偷了哪些，但凭证已经没了。它和拦截是互补的两件事。</p>
+<div class="note t-like"><span class="label">类比</span><p>像飞机的黑匣子。黑匣子不会阻止坠机，但没有它，事故原因就只能靠猜，同样的事故会再来一次。不像的地方：黑匣子记的是固定的几百个参数，而 agent 每次做的事都不同，事先不知道哪一条记录会是关键。</p>
+</div>
+<h3 id="s11b-2"><span class="sn">11b.2</span> 一份记录要满足四条，才能当证据</h3>
+<p>普通日志和能当证据的记录，差在下面四条。后面四个系统都用这四条来衡量。</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>要求</th>
+<th>问的是</th>
+<th>做不到会怎样</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>看得全</strong></td>
+<td>关键的动作有没有漏记？</td>
+<td>还原出来的经过中间断一截</td>
+</tr>
+<tr>
+<td><strong>改不了</strong></td>
+<td>agent 或者攻击者能不能改掉、删掉记录？</td>
+<td>出事的那一方可以替自己洗白</td>
+</tr>
+<tr>
+<td><strong>对得上</strong></td>
+<td>能不能从一个后果往回找到是哪次工具调用、哪句指令？</td>
+<td>知道文件没了，不知道为什么</td>
+</tr>
+<tr>
+<td><strong>别人信</strong></td>
+<td>外部的审计方、保险公司、监管方，能不能自己验证？</td>
+<td>只能选择相信你，或者不信</td>
+</tr>
+</tbody>
+</table></div>
+<p>agent 自己写的日志四条都弱。它漏掉脚本和子进程里的动作。它就存在 agent 能写的目录里。它只有“调用了什么”，没有“造成了什么”。写它的正是被调查的一方。</p>
+<p>“看得全”比听起来难。一篇比较各种内核采集方式的论文（arXiv 2608.11418）的结论是，多数方案不能保证所采事件的完整性和可用性。原因前面讲过：内核把事件放进 ring buffer，读得不够快就会丢（<a href="#ebpf">第 4 章</a>）。攻击者还可以故意制造大量无关事件，把关键的那几条挤掉。</p>
+<h3 id="s11b-3"><span class="sn">11b.3</span> 老办法：溯源图</h3>
+<p>操作系统安全领域早就在研究事后还原，核心工具是<strong>溯源图</strong>（provenance graph）。</p>
+<div class="note t-term"><span class="label">溯源图</span><p>把系统里发生的事画成一张图。点是进程和文件（完整的版本还包括网络连接）。边是动作，箭头指向数据流动的方向：进程写文件，箭头从进程指向文件；进程读文件，箭头从文件指向进程。</p>
+<p>出事之后，从坏结果那个点出发，沿着箭头往回走，就能找到源头。</p>
+</div>
+<p>例如发现一个文件被传到了外网：上传它的进程 ← 它读过的临时文件 ← 写这个临时文件的脚本 ← 启动脚本的 agent。每一步都是图里的一条边。</p>
+<div class="note t-like"><span class="label">类比</span><p>像分布式追踪，从一个报错的请求顺着 span 往上找。不像的地方有两处。分布式追踪要求每个服务主动传递 trace id，溯源图由内核观察得出，程序不用配合。另外，溯源图会“糊”：一个进程读了一百个文件又写了一个文件，图上只知道这一百个都可能影响了输出，不知道是哪一个。</p>
+</div>
+<p>这个方法用到 agent 身上，多了一个新问题。传统的溯源图到“启动脚本的那个进程”就到头了。agent 的场景还要再往前走一步：<strong>是哪次工具调用，模型当时为什么要这么做</strong>。这一步要靠对话记录，也就是<a href="#join">第 11 章</a>讲的两层怎么接。</p>
+<h3 id="s11b-4"><span class="sn">11b.4</span> 用同一个故事看四个系统</h3>
+<p>四个系统听起来都是“记录 agent 做了什么”，记的其实是不同的东西。用一个具体的故事来比最清楚：</p>
+<ol>
+<li>模型决定运行自己刚写的脚本，发出工具调用 <code>python fix.py</code>。</li>
+<li>脚本进程启动。</li>
+<li>脚本读了 <code>~/.aws/credentials</code>，把内容写进 <code>/tmp/cache.json</code>，然后退出。</li>
+<li>十分钟后，机器上一个和 agent 无关的备份程序读走了 <code>/tmp/cache.json</code>。</li>
+<li>备份程序把它传到了外网。</li>
+</ol>
+<p>agent 自己的日志里只有第 1 步的一行命令。</p>
+<div class="svg-fig"><svg viewBox="0 0 720 372" xmlns="http://www.w3.org/2000/svg" role="img"><style>
+.t{font:600 12.5px ui-monospace,'SF Mono',Menlo,'PingFang SC','Hiragino Sans GB',monospace;fill:var(--ink)}
+.s{font:11px ui-monospace,'SF Mono',Menlo,'PingFang SC','Hiragino Sans GB',monospace;fill:var(--ink-dim)}
+.h{font:600 12px ui-monospace,'SF Mono',Menlo,'PingFang SC','Hiragino Sans GB',monospace;fill:var(--accent)}
+.ly{font:600 10px ui-monospace,'SF Mono',Menlo,'PingFang SC','Hiragino Sans GB',monospace;fill:var(--ink-faint)}
+.acc{font:600 11px ui-monospace,'SF Mono',Menlo,'PingFang SC','Hiragino Sans GB',monospace;fill:var(--accent)}
+.big{font:600 14px ui-monospace,'SF Mono',Menlo,'PingFang SC','Hiragino Sans GB',monospace;fill:var(--ink)}
+.box{fill:var(--bg);stroke:var(--ink-faint);stroke-opacity:.55;stroke-width:1}
+.hi{fill:var(--bg);stroke:var(--accent);stroke-width:1.5}
+.dim{fill:none;stroke:var(--ink-faint);stroke-opacity:.6;stroke-dasharray:4 3}
+.band{fill:var(--ink-faint);fill-opacity:.10;stroke:none}
+.arr{stroke:var(--ink-faint);stroke-width:1.2;fill:none;marker-end:url(#ah)}
+.arrhi{stroke:var(--accent);stroke-width:1.4;fill:none;marker-end:url(#ahi)}
+.arrd{stroke:var(--ink-faint);stroke-width:1.1;fill:none;stroke-dasharray:4 3;marker-end:url(#ah)}
+.ln{stroke:var(--ink-faint);stroke-opacity:.6;stroke-width:1;fill:none}
+.lnd{stroke:var(--ink-faint);stroke-opacity:.6;stroke-width:1;fill:none;stroke-dasharray:3 3}
+</style>
+<defs>
+<marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" style="fill:var(--ink-faint)"/></marker>
+<marker id="ahi" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" style="fill:var(--accent)"/></marker>
+</defs><text x="24" y="22" class="h">同一件事，五份记录：谁记得下哪一步</text><text x="24" y="38" class="s">按公开的机制推演，没有实测</text><rect x="128" y="50" width="108" height="46" rx="4" class="box"/><text x="182.0" y="69" class="t" text-anchor="middle">① 决定</text><text x="182.0" y="86" class="s" text-anchor="middle">模型要跑脚本</text><path d="M236 73 L243 73" class="arr"/><rect x="244" y="50" width="108" height="46" rx="4" class="box"/><text x="298.0" y="69" class="t" text-anchor="middle">② 启动</text><text x="298.0" y="86" class="s" text-anchor="middle">脚本进程起来</text><path d="M352 73 L359 73" class="arr"/><rect x="360" y="50" width="108" height="46" rx="4" class="box"/><text x="414.0" y="69" class="t" text-anchor="middle">③ 读和写</text><text x="414.0" y="86" class="s" text-anchor="middle">读凭证，写文件</text><path d="M468 73 L475 73" class="arr"/><rect x="476" y="50" width="108" height="46" rx="4" class="box"/><text x="530.0" y="69" class="t" text-anchor="middle">④ 接手</text><text x="530.0" y="86" class="s" text-anchor="middle">别的程序读走它</text><path d="M584 73 L591 73" class="arr"/><rect x="592" y="50" width="108" height="46" rx="4" class="box"/><text x="646.0" y="69" class="t" text-anchor="middle">⑤ 外传</text><text x="646.0" y="86" class="s" text-anchor="middle">传到外网</text><text x="20" y="132" class="t">agent 日志</text><rect x="128" y="110" width="108" height="34" rx="4" class="box"/><text x="182.0" y="131" class="s" text-anchor="middle">一行命令</text><rect x="244" y="110" width="108" height="34" rx="4" class="dim"/><text x="298.0" y="131" class="ly" text-anchor="middle">没有</text><rect x="360" y="110" width="108" height="34" rx="4" class="dim"/><text x="414.0" y="131" class="ly" text-anchor="middle">没有</text><rect x="476" y="110" width="108" height="34" rx="4" class="dim"/><text x="530.0" y="131" class="ly" text-anchor="middle">没有</text><rect x="592" y="110" width="108" height="34" rx="4" class="dim"/><text x="646.0" y="131" class="ly" text-anchor="middle">没有</text><text x="20" y="176" class="t">AgentSight</text><rect x="128" y="154" width="108" height="34" rx="4" class="hi"/><text x="182.0" y="175" class="acc" text-anchor="middle">模型的原话</text><rect x="244" y="154" width="108" height="34" rx="4" class="hi"/><text x="298.0" y="175" class="acc" text-anchor="middle">有</text><rect x="360" y="154" width="108" height="34" rx="4" class="hi"/><text x="414.0" y="175" class="acc" text-anchor="middle">有</text><rect x="476" y="154" width="108" height="34" rx="4" class="dim"/><text x="530.0" y="175" class="ly" text-anchor="middle">没有</text><rect x="592" y="154" width="108" height="34" rx="4" class="dim"/><text x="646.0" y="175" class="ly" text-anchor="middle">没有</text><text x="20" y="220" class="t">Sysdig</text><rect x="128" y="198" width="108" height="34" rx="4" class="hi"/><text x="182.0" y="219" class="acc" text-anchor="middle">工具和参数</text><rect x="244" y="198" width="108" height="34" rx="4" class="hi"/><text x="298.0" y="219" class="acc" text-anchor="middle">有</text><rect x="360" y="198" width="108" height="34" rx="4" class="hi"/><text x="414.0" y="219" class="acc" text-anchor="middle">读凭证，有</text><rect x="476" y="198" width="108" height="34" rx="4" class="box"/><text x="530.0" y="219" class="s" text-anchor="middle">没公开</text><rect x="592" y="198" width="108" height="34" rx="4" class="box"/><text x="646.0" y="219" class="s" text-anchor="middle">没公开</text><text x="20" y="264" class="t">nono</text><rect x="128" y="242" width="108" height="34" rx="4" class="box"/><text x="182.0" y="263" class="s" text-anchor="middle">管控的命令</text><rect x="244" y="242" width="108" height="34" rx="4" class="box"/><text x="298.0" y="263" class="s" text-anchor="middle">主命令</text><rect x="360" y="242" width="108" height="34" rx="4" class="box"/><text x="414.0" y="263" class="s" text-anchor="middle">拒绝；放行不记</text><rect x="476" y="242" width="108" height="34" rx="4" class="dim"/><text x="530.0" y="263" class="ly" text-anchor="middle">沙箱外</text><rect x="592" y="242" width="108" height="34" rx="4" class="dim"/><text x="646.0" y="263" class="ly" text-anchor="middle">沙箱外</text><text x="20" y="308" class="t">Agent-Warden</text><rect x="128" y="286" width="108" height="34" rx="4" class="dim"/><text x="182.0" y="307" class="ly" text-anchor="middle">没有</text><rect x="244" y="286" width="108" height="34" rx="4" class="hi"/><text x="298.0" y="307" class="acc" text-anchor="middle">有</text><rect x="360" y="286" width="108" height="34" rx="4" class="hi"/><text x="414.0" y="307" class="acc" text-anchor="middle">有</text><rect x="476" y="286" width="108" height="34" rx="4" class="hi"/><text x="530.0" y="307" class="acc" text-anchor="middle">连得上</text><rect x="592" y="286" width="108" height="34" rx="4" class="dim"/><text x="646.0" y="307" class="ly" text-anchor="middle">不看网络</text><text x="20" y="350" class="s">粗框：记得下。细框：只有一部分，或者没有公开说明。虚线：记不下。</text></svg><p class="cap">没有一行是全满的。第 ④ 步是进程树断掉的地方，只有 Agent-Warden 顺着文件连了过去。</p></div>
+<p>这张图是按各系统公开的机制推演的，没有实际跑过。先记住四个印象，后面逐个展开：</p>
+<ul>
+<li><strong>AgentSight</strong> 知道模型说了什么。</li>
+<li><strong>Sysdig</strong> 是企业产品，覆盖广，但接到哪一步没有全部公开。</li>
+<li><strong>nono</strong> 记得少，但记下的那些可以验证有没有被改。</li>
+<li><strong>Agent-Warden</strong> 是唯一一个设计上能连起第 3 步和第 4 步的。</li>
+</ul>
+<h3 id="s11b-5"><span class="sn">11b.5</span> AgentSight：把对话和动作放在一条时间线上</h3>
+<p><strong>它想解决的问题。</strong> 应用层的工具能看到 agent 的对话，看不到它在机器上做了什么。系统层的工具正好反过来。AgentSight 想用一个工具把两边都看到，而且不改 agent、不加代理。</p>
+<p><strong>怎么做。</strong> 用 eBPF 同时采两路数据：一路在加密之前读 agent 和模型的对话，一路记录启动了哪些进程、打开了哪些文件。代码在<a href="#read-agentsight">第 8 章</a>逐段读过，这里只看它作为取证工具的表现。</p>
+<p><strong>记下来的东西长什么样。</strong> 一次会话存成当前目录下的一个 <code>agentsight-*.db</code> 文件（SQLite 数据库），里面是按时间排的事件：某时刻发出一次模型请求，某时刻启动 <code>python</code>，某时刻打开了某个文件。</p>
+<p><strong>在故事里。</strong> 第 1 到 3 步都看得到，而且它是四个里唯一能给出模型<strong>原话</strong>的。调查“为什么会去读凭证”时，这一条最值钱：是用户要求的，是模型自己决定的，还是网页里的提示注入指使的，答案都在对话里。</p>
+<p><strong>按四条衡量：</strong></p>
+<ul>
+<li>看得全：中等。范围是 agent 的进程树，忙的时候会丢事件。有些 agent 的对话抓不到。</li>
+<li>改不了：没有做。数据库就是一个普通的本地文件。</li>
+<li>对得上：两路数据按进程号和时间排在一起。因果关系要靠看的人推断。</li>
+<li>别人信：没有做。</li>
+</ul>
+<p><strong>给它的定位。</strong> 一个很好的调试和研究工具，论文自报的开销是 2.9%。它没有把自己设计成证据系统，所以“改不了”和“别人信”没做不算缺陷，只是说明不能直接拿来当证据用。</p>
+<h3 id="s11b-6"><span class="sn">11b.6</span> Sysdig AI Defense：企业产品的做法</h3>
+<p><strong>它是谁。</strong> Sysdig 是做云上运行时安全的公司，创始人也是 Falco 的作者。Falco 是一个开源的规则引擎，盯着内核事件，发现异常就报警（<a href="#landscape">第 12 章</a>）。AI Defense 把这套东西用到了 agent 上，2026-11-04 正式发布，覆盖 Claude Code、Codex、Cursor、GitHub Copilot。</p>
+<p><strong>它想解决的问题。</strong> 企业的安全负责人答不出三个问题：公司里有多少 agent 在跑，它们做了什么，每件事该由谁负责。它对取证的说法很直接，首席技术官的原话是：“An agent can misreport a tool call, but it can't rewrite its interactions with the system or the external world”（agent 可以谎报一次工具调用，但改写不了它和系统、和外部世界的交互）。</p>
+<p><strong>怎么做。</strong> 每台机器上有两个采集点：</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>采集点</th>
+<th>看到什么</th>
+<th>能做什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>agent 框架里的钩子</td>
+<td>调用了哪个工具、什么参数、目标是什么</td>
+<td>执行前拦下，或者转给开发者确认</td>
+</tr>
+<tr>
+<td>系统内核一侧的传感器</td>
+<td>实际启动了哪些进程，读了哪些凭证文件</td>
+<td>进程一启动就杀掉</td>
+</tr>
+</tbody>
+</table></div>
+<p>两边的记录都送到 Sysdig 的云端租户，不留在 agent 够得着的地方。每条事件带四个标签：哪个 agent、哪个账号、哪个模型、哪次会话。如果有人删掉它的钩子，它说一小时内会自动装回去，中间这段时间内核一侧继续记。</p>
+<p>它把两份记录对不上这件事本身当作报警信号：agent 说自己没做，而内核看到做了，这就是一次发现。</p>
+<p><strong>调查时怎么用。</strong> 界面里有一个“会话回放”，按顺序一步步看这次会话的工具调用，旁边列着触发了哪条规则。它默认不收集用户的提示词和 agent 的回复，文件改动的内容和工具返回的结果也会先去掉再上传。这对隐私是好事，对取证是损失：想知道模型<strong>为什么</strong>这么做，默认配置下没有原话可看。</p>
+<p><strong>给出了什么证据。</strong> 一家软件公司、300 多台设备、一个月：</p>
+<ul>
+<li>37.4 万次工具调用，对应 260 万个进程。</li>
+<li>内核看到的读凭证文件的动作，82% 在 agent 日志里没有。agent 主程序自己直接读的那部分，95% 没有。</li>
+<li>这一个月所有策略都只报警，没有拦过任何东西。所以这些数字说明它“看得到”，没有说明它“拦得住”。</li>
+</ul>
+<p>这份报告里有一处写得很清楚，值得记住：<strong>agent 日志的毛病是不完整，内核记录的毛病是覆盖不到</strong>。有 12% 的会话内核一侧完全没有记录，原因是这些会话只做了 MCP 调用、读文件和改文件，由 agent 主程序自己完成，本来就不会启动新进程。</p>
+<p><strong>在故事里。</strong> 第 1 到 3 步都应该看得到，读凭证正是它重点盯的动作。第 4、5 步由另一个程序完成，它能不能自动连回 agent，公开材料里没有说。</p>
+<p><strong>按四条衡量：</strong></p>
+<ul>
+<li>看得全：四个里覆盖面最广，从笔记本到 Kubernetes 都有。</li>
+<li>改不了：记录离开了本机，这一点做得最实在。它自称 “audit-grade, immutable records”。</li>
+<li>对得上：到会话、账号、模型这一级有明确说法。一次工具调用对应哪几个进程，用什么办法对，没有公开。</li>
+<li>别人信：靠对厂商的信任。没有看到外部能自己验证记录没被改过的公开办法。</li>
+</ul>
+<div class="note t-warn"><span class="label">注意 · 一处宣传和数据要分开看</span><p>报告的正文说，在内核这一层，如果策略说不行，原来的动作和绕路的办法都跑不了。同一章里一张表的脚注写的是：“Everything was permitted to run. The kernel sensor was only used for data collection.”（所有动作都被允许运行，内核传感器只用来收集数据）。拦截效果目前还没有数字支持。</p>
+</div>
+<h3 id="s11b-7"><span class="sn">11b.7</span> nono：记得少，但能证明没被改过</h3>
+<p><strong>它是谁。</strong> 一个开源的 agent 沙箱（Apache-2.0，Rust 写的），仓库建于 2026 年 1 月，到 12 月有约 5,500 个 star，快到 1.0 版。团队自我介绍是做 Sigstore 的人。Sigstore 是给软件包签名、证明“这个包确实是谁发布的、没被换过”的公共设施，npm 和 PyPI 都在用。所以他们对“怎么证明一份东西没被改过”很熟，这也是 nono 最有特色的地方。</p>
+<p><strong>它想解决的问题。</strong> 首先是沙箱：默认什么都不给，列出来的文件、网络、凭证才能用。审计是在这个基础上加的一层。</p>
+<p><strong>怎么做。</strong> 运行 <code>nono run -- claude</code> 时，它先分成两个进程：</p>
+<ul>
+<li><strong>子进程</strong>关进沙箱（Linux 上用 Landlock，macOS 上用 Seatbelt，见<a href="#no-ebpf">第 9 章</a>），agent 在里面跑。</li>
+<li><strong>父进程</strong>留在沙箱外面，文档里叫监督进程（supervisor）。凡是沙箱自己决定不了的事都来问它：能不能打开一个清单外的文件，能不能访问这个网址，能不能用这个凭证。它可以弹窗问人，也可以转给一个外部服务决定。</li>
+</ul>
+<p>记录由父进程写，存放的目录对沙箱里的 agent 永远不可访问。所以 agent 碰不到自己的记录。这里完全没有用 eBPF，也不需要 root。</p>
+<p><strong>记什么。</strong> 会话的开始和结束、命令行（常见的密钥参数会打码）、每一次审批的请求和结论、经过代理的网络访问、被管控的命令每次是放行还是拒绝。</p>
+<p><strong>不记什么。</strong> 这一点很容易误会：在允许范围内的文件，agent 打开一万次，记录里一条都没有。Landlock 在内核里直接放行，父进程根本不知道。需要逐个检查文件的那种模式默认关闭；打开之后，清单内的文件走的也是快速通道，代码里直接放行，不写记录。所以 nono 的记录回答的是“<strong>给了它什么权限，做过哪些决定</strong>”，回答不了“<strong>它具体碰过什么</strong>”。</p>
+<p><strong>怎么保证没被改过。</strong> 用一条哈希链。</p>
+<div class="note t-term"><span class="label">哈希链</span><p>给每条记录算一个指纹（哈希值），算的时候把上一条的指纹也放进去。这样每条记录都锁住了它前面的全部历史。改掉中间任何一条，从那一条往后的指纹全都对不上。git 的提交历史就是这个结构。</p>
+</div>
+<p>代码里写一条记录的核心就这么几行：</p>
+<figure class="code"><div class="codebox"><div class="cl"><span class="no">854</span><span class="tx">        let event_bytes = serde_json::to_vec(event)</span></div><div class="cl"><span class="no">855</span><span class="tx">            .map_err(|e| NonoError::Snapshot(format!(&quot;Failed to serialize audit event: {e}&quot;)))?;</span></div><div class="cl hl"><span class="no">856</span><span class="tx">        let leaf_hash = hash_event(&amp;event_bytes);</span></div><div class="cl hl"><span class="no">857</span><span class="tx">        let chain_hash = hash_chain(self.previous_chain.as_ref(), &amp;leaf_hash);</span></div><div class="cl"><span class="no">858</span><span class="tx">        let event_json = String::from_utf8(event_bytes).map_err(|e| {</span></div><div class="cl"><span class="no">859</span><span class="tx">            NonoError::Snapshot(format!(</span></div><div class="cl"><span class="no">860</span><span class="tx">                &quot;Failed to encode canonical audit event JSON as UTF-8: {e}&quot;</span></div><div class="cl"><span class="no">861</span><span class="tx">            ))</span></div><div class="cl"><span class="no">862</span><span class="tx">        })?;</span></div><div class="cl"><span class="no">863</span><span class="tx">        let record = RecordLine {</span></div><div class="cl"><span class="no">864</span><span class="tx">            sequence: self.next_sequence,</span></div><div class="cl hl"><span class="no">865</span><span class="tx">            prev_chain: self.previous_chain,</span></div><div class="cl hl"><span class="no">866</span><span class="tx">            leaf_hash,</span></div><div class="cl hl"><span class="no">867</span><span class="tx">            chain_hash,</span></div><div class="cl"><span class="no">868</span><span class="tx">            event_json: &amp;event_json,</span></div><div class="cl"><span class="no">869</span><span class="tx">            event,</span></div><div class="cl"><span class="no">870</span><span class="tx">        };</span></div><div class="cl"><span class="no">871</span><span class="tx">        let line = serde_json::to_vec(&amp;record)</span></div><div class="cl"><span class="no">872</span><span class="tx">            .map_err(|e| NonoError::Snapshot(format!(&quot;Failed to serialize audit record: {e}&quot;)))?;</span></div><div class="cl"><span class="no">873</span><span class="tx">        self.file</span></div><div class="cl"><span class="no">874</span><span class="tx">            .write_all(&amp;line)</span></div><div class="cl"><span class="no">875</span><span class="tx">            .and_then(|_| self.file.write_all(b&quot;\n&quot;))</span></div><div class="cl"><span class="no">876</span><span class="tx">            .and_then(|_| self.file.flush())</span></div><div class="cl"><span class="no">877</span><span class="tx">            .map_err(|e| NonoError::Snapshot(format!(&quot;Failed to append audit record: {e}&quot;)))?;</span></div><div class="cl"><span class="no">878</span><span class="tx">        #[cfg(unix)]</span></div><div class="cl"><span class="no">879</span><span class="tx">        if let Some(shared) = self.shared.as_mut() {</span></div><div class="cl"><span class="no">880</span><span class="tx">            shared.offset = shared</span></div><div class="cl"><span class="no">881</span><span class="tx">                .offset</span></div><div class="cl"><span class="no">882</span><span class="tx">                .saturating_add(u64::try_from(line.len()).unwrap_or(u64::MAX))</span></div><div class="cl"><span class="no">883</span><span class="tx">                .saturating_add(1);</span></div><div class="cl"><span class="no">884</span><span class="tx">        }</span></div><div class="cl"><span class="no">885</span><span class="tx">        self.next_sequence = self.next_sequence.saturating_add(1);</span></div><div class="cl hl"><span class="no">886</span><span class="tx">        self.previous_chain = Some(chain_hash);</span></div><div class="cl"><span class="no">887</span><span class="tx">        self.leaf_hashes.push(leaf_hash);</span></div><div class="cl"><span class="no">888</span><span class="tx">        Ok(())</span></div></div><figcaption>原文摘录 · <a href="https://github.com/nolabs-ai/nono/blob/d51bd46bab3f/crates/nono/src/audit.rs#L854-L888">nolabs-ai/nono</a> · crates/nono/src/audit.rs · 第 854–888 行 · commit d51bd46bab · Apache-2.0</figcaption></figure>
+<ul>
+<li>第 854–857 行：把事件转成 JSON，算出这条事件自己的指纹 <code>leaf_hash</code>；再把它和上一条的 <code>previous_chain</code> 合在一起，算出链上的指纹 <code>chain_hash</code>。</li>
+<li>第 863–870 行：一条记录里有顺序号、上一条的指纹、这一条的两个指纹，以及事件原文。</li>
+<li>第 871–877 行：在文件末尾追加一行，立刻写出去。</li>
+<li>第 886 行：把新的指纹存起来，留给下一条用。</li>
+</ul>
+<p>算链上指纹的函数更短：</p>
+<figure class="code"><div class="codebox"><div class="cl"><span class="no">1034</span><span class="tx">pub fn hash_chain(previous: Option&lt;&amp;ContentHash&gt;, leaf_hash: &amp;ContentHash) -&gt; ContentHash {</span></div><div class="cl"><span class="no">1035</span><span class="tx">    let mut hasher = Sha256::new();</span></div><div class="cl"><span class="no">1036</span><span class="tx">    hasher.update(CHAIN_DOMAIN_ALPHA);</span></div><div class="cl hl"><span class="no">1037</span><span class="tx">    if let Some(prev) = previous {</span></div><div class="cl hl"><span class="no">1038</span><span class="tx">        hasher.update(prev.as_bytes());</span></div><div class="cl"><span class="no">1039</span><span class="tx">    } else {</span></div><div class="cl"><span class="no">1040</span><span class="tx">        hasher.update([0u8; 32]);</span></div><div class="cl"><span class="no">1041</span><span class="tx">    }</span></div><div class="cl hl"><span class="no">1042</span><span class="tx">    hasher.update(leaf_hash.as_bytes());</span></div><div class="cl"><span class="no">1043</span><span class="tx">    ContentHash::from_bytes(hasher.finalize().into())</span></div><div class="cl"><span class="no">1044</span><span class="tx">}</span></div></div><figcaption>原文摘录 · <a href="https://github.com/nolabs-ai/nono/blob/d51bd46bab3f/crates/nono/src/audit.rs#L1034-L1044">nolabs-ai/nono</a> · crates/nono/src/audit.rs · 第 1034–1044 行 · commit d51bd46bab · Apache-2.0</figcaption></figure>
+<p>光有哈希链还不够。能改文件的人可以把整条链从头重算一遍，改完照样自洽。所以外面还有三层，一层比一层强：</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>层</th>
+<th>做什么</th>
+<th>默认开吗</th>
+<th>能挡住谁</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>哈希链</td>
+<td>会话内的每条记录环环相扣</td>
+<td>开</td>
+<td>只改了一处、没有重算的人</td>
+</tr>
+<tr>
+<td>本机总账</td>
+<td>每次会话结束，把整次会话的指纹记进一本全局账，账本身也是一条链</td>
+<td>开</td>
+<td>只改了会话文件、没改总账的人</td>
+</tr>
+<tr>
+<td>签名</td>
+<td>会话结束时用一把私钥对最终指纹签一次名</td>
+<td>要自己开</td>
+<td>没有私钥的人</td>
+</tr>
+<tr>
+<td>送到外部平台</td>
+<td>设备先登记，之后把完整记录和指纹签名后发出去，对方独立重算</td>
+<td>要自己接</td>
+<td>控制了整台机器、在事后动手的人</td>
+</tr>
+</tbody>
+</table></div>
+<p>验证用 <code>nono audit verify</code>，任何拿到公钥的人都可以自己跑。这一点是另外三个系统都没有的。</p>
+<p><strong>它自己承认的缺口。</strong> 它的安全文档写得很坦白，这里列三条：</p>
+<ul>
+<li>总账还在本机上。如果攻击者能同时改会话文件和总账，就能伪造一份自洽的历史。</li>
+<li>签名在会话<strong>结束时</strong>才做一次。会话中途程序崩溃或者被杀，这次会话可能不出现在记录列表里，留下一个永久的缺口。而出事的会话恰恰最容易非正常结束。</li>
+<li>整套东西相信父进程会如实记录。</li>
+</ul>
+<p><strong>在故事里。</strong> 第 3 步很可能根本不会发生，因为凭证文件不在允许清单里，沙箱会直接拒绝。这是它作为沙箱的价值。但如果用户给了 agent 读这个目录的权限，那么读凭证、写临时文件都不会留下记录。第 4、5 步在沙箱外面，它看不到。</p>
+<p><strong>按四条衡量：</strong></p>
+<ul>
+<li>看得全：弱。只有经过父进程的决定。</li>
+<li>改不了：agent 改不了。能控制整台机器的人，要接上外部平台才防得住。</li>
+<li>对得上：到会话，以及被管控的命令。</li>
+<li>别人信：四个里最强，可以独立验证。</li>
+</ul>
+<h3 id="s11b-8"><span class="sn">11b.8</span> Agent-Warden：顺着文件追，跨过进程的断点</h3>
+<p><strong>它是谁。</strong> 一篇论文（arXiv 2609.38245），作者来自中国科学技术大学和中国长城科技集团，发表在 IEEE TPS 2026。论文里没有给出代码链接。</p>
+<p><strong>它想解决的问题。</strong> 就是故事里的第 3 步到第 4 步。前面几个系统都靠进程树圈范围：agent 的孩子、孩子的孩子，都算 agent 的。但备份程序不是 agent 的后代。agent 把东西写进文件，别的程序过后再读，进程树上看不出任何关系，线索就在这里断了。</p>
+<p><strong>怎么做。</strong> 给东西打标记，让标记跟着数据走。agent 的主进程一开始就带着标记，之后按四条规则传：</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>规则</th>
+<th>什么时候</th>
+<th>标记怎么传</th>
+<th>在故事里</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. 生孩子</td>
+<td>进程启动子进程，或者换成另一个程序</td>
+<td>父进程传给子进程</td>
+<td>agent → <code>fix.py</code></td>
+</tr>
+<tr>
+<td>2. 写文件</td>
+<td>带标记的进程写成功了一个文件</td>
+<td>进程传给文件</td>
+<td><code>fix.py</code> → <code>/tmp/cache.json</code></td>
+</tr>
+<tr>
+<td>3. 读文件</td>
+<td>没标记的进程读了带标记的文件</td>
+<td>文件传给进程</td>
+<td><code>/tmp/cache.json</code> → 备份程序</td>
+</tr>
+<tr>
+<td>4. 退出</td>
+<td>子进程结束</td>
+<td>子进程的标记合并回父进程</td>
+<td><code>fix.py</code> → agent</td>
+</tr>
+</tbody>
+</table></div>
+<p>第 3 条是关键：备份程序和 agent 毫无关系，只因为读了那个文件就被连了进来。文件改名也不影响，因为标记贴在文件本体（inode）上，不贴在名字上（<a href="#s3-6">3.6 节</a>讲过两者的区别）。</p>
+<p>第 4 条是为短命的子进程准备的。agent 常常启动一个只活几毫秒的小程序，做完就退出。如果不在退出时把关系记下来，事后就找不到它是替谁干活的。</p>
+<p>每发生一次传递，内核里的程序就送出一条边，用户态的程序再把这些边拼成溯源图。整个过程里没有大模型，也没有猜测，规则是确定的。只有<strong>成功</strong>的操作才算数：它挂在函数返回的地方，看返回值，被拒绝的打开不会留下错误的边。</p>
+<p>标记存在哪里，它做了两个版本：一个放在以进程号为键的 map 里，适合旧内核；另一个直接挂在内核的进程和 inode 对象上，对象没了标记自动消失，不会因为进程号被重复使用而认错。这正是<a href="#read-bpfjailer">第 7 章</a>比较过的两种身份存法。</p>
+<div class="note t-like"><span class="label">类比</span><p>像给钞票喷上隐形墨水：谁经手谁沾上，最后照一下紫外灯就知道钱去过哪里。不像的地方：墨水越传越淡，而这个标记不会变淡。只碰过一下的进程，和真正偷东西的进程，标记一模一样。</p>
+</div>
+<p>如果觉得眼熟，是因为 ActPlane 也用标签跟着数据走（<a href="#s8-5">8.5 节</a>）。区别在用途：ActPlane 拿标签来<strong>拦</strong>，Agent-Warden 拿标记来<strong>记</strong>，并且多了退出时合并这一条。</p>
+<p><strong>给出了什么证据。</strong> 作者搭了一个和我们的故事很像的场景：agent 启动脚本，脚本写临时文件，文件被改名，另一个独立的监控脚本用 <code>cat</code> 读它，再写进自己的日志。应用层的追踪工具 Langfuse 到临时文件就断了，Agent-Warden 还原出了整条链。在两种 CPU 上，两个版本各跑 30 次，每次都完整。整体耗时增加 0.2% 到 3.5%。</p>
+<p>这个证据的分量要看清：<strong>只有一个场景，是作者事先写好的脚本，没有真正的攻击者想办法躲</strong>。它说明机制按设计工作，没有说明在复杂的真实环境里好不好用。</p>
+<p><strong>它自己承认的缺口：</strong></p>
+<ul>
+<li>不看网络，也不看管道、Unix 套接字、共享内存和内存映射文件。用 io_uring 做的读写也看不到（io_uring 是 Linux 上一种绕开普通读写调用的高性能接口）。故事的第 5 步，它看不到。</li>
+<li>不知道模型说了什么。作者把“和应用层日志对上”列为以后的工作。</li>
+<li>会多连。父进程没有用到子进程的结果，也会被连上。</li>
+<li>文件的标记只存在内存里。内存紧张时内核会回收 inode，机器重启也会清空，标记就没了。</li>
+</ul>
+<p>还有一条是我的推断：标记只增不减，跑得越久，沾上标记的正常进程越多。机器上的索引程序、备份程序、编辑器都会读 agent 写过的文件。论文没有测长时间运行之后这张图还看不看得清。</p>
+<p><strong>按四条衡量：</strong></p>
+<ul>
+<li>看得全：进程和普通文件做得细，别的渠道看不到。</li>
+<li>改不了：没有讨论怎么保护记录，只假设内核没被攻破。</li>
+<li>对得上：从文件到进程的因果是四个里最扎实的，但到不了工具调用。</li>
+<li>别人信：没有做。</li>
+</ul>
+<h3 id="s11b-9"><span class="sn">11b.9</span> 放在一起：四块拼图，没有一家拼完</h3>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th></th>
+<th>AgentSight</th>
+<th>Sysdig AI Defense</th>
+<th>nono</th>
+<th>Agent-Warden</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本来是什么</td>
+<td>观察工具</td>
+<td>企业安全产品</td>
+<td>沙箱</td>
+<td>研究原型</td>
+</tr>
+<tr>
+<td>数据从哪来</td>
+<td>eBPF 读对话和系统事件</td>
+<td>框架钩子加内核一侧的传感器</td>
+<td>沙箱外的父进程</td>
+<td>eBPF 跟踪进程和文件</td>
+</tr>
+<tr>
+<td>看得全</td>
+<td>对话、进程、文件；会丢</td>
+<td>最广</td>
+<td>只有决定，没有动作</td>
+<td>进程和文件；不看网络</td>
+</tr>
+<tr>
+<td>改不了</td>
+<td>没做</td>
+<td>存到设备之外</td>
+<td>哈希链、总账、可选签名</td>
+<td>没讨论</td>
+</tr>
+<tr>
+<td>对得上</td>
+<td>按进程号和时间</td>
+<td>到会话、账号、模型</td>
+<td>到会话和命令</td>
+<td>到每次读写，跨进程</td>
+</tr>
+<tr>
+<td>知道模型的原话吗</td>
+<td>知道</td>
+<td>默认不收集</td>
+<td>不知道</td>
+<td>不知道</td>
+</tr>
+<tr>
+<td>别人能独立验证吗</td>
+<td>不能</td>
+<td>没看到办法</td>
+<td>能</td>
+<td>不能</td>
+</tr>
+<tr>
+<td>会拦吗</td>
+<td>不拦</td>
+<td>能，默认只报警</td>
+<td>能，默认拒绝</td>
+<td>不拦</td>
+</tr>
+<tr>
+<td>成熟度</td>
+<td>开源，840 star</td>
+<td>商业产品，刚发布</td>
+<td>开源，1.0 之前</td>
+<td>论文，没看到代码</td>
+</tr>
+</tbody>
+</table></div>
+<p>横着看每一行，都有一家做得不错。竖着看每一列，都有明显的空格。合起来最理想的样子是：AgentSight 的<strong>原话</strong>，加 Agent-Warden 的<strong>因果</strong>，加 Sysdig 的<strong>覆盖面和异地存放</strong>，加 nono 的<strong>可验证</strong>。</p>
+<p>四家合起来仍然没有解决的，有四件：</p>
+<ol>
+<li><strong>从工具调用到后果的完整一条链。</strong> 原话和系统动作之间，现在只能靠时间接近来猜。</li>
+<li><strong>丢了事件要让人知道。</strong> 能不能不丢是一回事，至少要能说“这一段缺了 37 条”。这几个系统的公开材料里，没有看到把缺口本身写进证据的做法。</li>
+<li><strong>机器之外的后果。</strong> agent 用有效凭证调一个云接口删掉数据库，在本机看只是一次普通的网络连接。要还原它，得把云平台的审计日志也拼进来。</li>
+<li><strong>非正常结束。</strong> 出事的会话最容易崩溃或者被强制停掉，恰好也是记录最容易不完整的时候。</li>
+</ol>
+<h3 id="s11b-10"><span class="sn">11b.10</span> 有没有人需要</h3>
+<p><strong>支持的一面：</strong></p>
+<ul>
+<li>2026 年下半年多起评测环境失控的事件里，最难回答的都是同一个问题：它到底做了什么。OpenAI 在事后的技术报告里承诺加装主机层的传感器（<a href="#s12-4">12.4 节</a>）。</li>
+<li>加州政府运营局 2026-11-16 给州长的报告，在“严重 AI 危机”一章建议大型前沿模型开发者维护防篡改日志，原文是 “maintain a reliable record of the actions models and agents take in append-only storage that models do not have access to”，也就是把模型和 agent 的动作记在只能追加、模型碰不到的存储里。报告还建议把严重事故的上报期限从 15 天缩短到 48 小时。48 小时内要说清楚经过，没有现成的记录很难做到。</li>
+</ul>
+<p><strong>要打折扣的一面：</strong></p>
+<ul>
+<li>加州那份是<strong>建议</strong>，还没有写进法律，而且只针对大型前沿开发者，不针对普通企业。</li>
+<li>没有查到把“防篡改的 agent 记录”写进采购要求的例子。</li>
+<li>“把日志存好”这一块，Sysdig 和 nono 已经在做，单独做这个没有优势。</li>
+</ul>
+<p>我的判断：需求是真的，但现在可能集中在少数团队手里，也就是在运行危险评测或者高权限 agent 的那些。真正空着的位置是<strong>出事之后能快速还原，并且让外人相信</strong>，难点在上一节的四件事上。对方向选择的影响写在<a href="#decision">第 16 章</a>。</p>
+<div class="note t-key"><span class="label">记住这几点</span><ul>
+<li>只记不拦是一个成立的用途：不用事先写规则，几乎没有误拦的代价，正好用上 eBPF 看得全的长处。代价是它不阻止损失。</li>
+<li>能当证据的记录要满足四条：看得全、改不了、对得上、别人信。</li>
+<li>AgentSight 有模型的原话。Sysdig 覆盖最广，记录存到设备之外。nono 的记录能独立验证，但只记决定，不记动作。Agent-Warden 能顺着文件跨进程追，但不看网络，只有一个实验场景。</li>
+<li>四块拼图没有一家拼完。最缺的是从一次工具调用到全部后果的那条完整的链。</li>
+</ul>
+</div>
+<div class="note t-todo"><span class="label">还没核实</span><ul>
+<li>11b.4 的故事和图是按公开的机制推演的，四个系统都没有实际跑过。</li>
+<li>Sysdig 没有公开内核一侧的具体技术、两份记录怎么对上、“不可修改”靠什么保证。它的数字来自一家公司，没有独立复核。发布博客说支持 Linux 和 Kubernetes，新闻稿说正式可用的是 macOS 和 Windows 版，两处说法不一致。</li>
+<li>nono 送到外部平台的那一层只读了协议文档，没有核对平台一侧的实现。</li>
+<li>Agent-Warden 里，带标记的进程读一个没标记的文件（例如故事里读凭证那一下）会不会单独留下一条边，论文的表格说会记录，规则部分没有明说。</li>
+<li>arXiv 2608.11418 只读了摘要。</li>
+</ul>
+</div>
+<div class="note t-src"><span class="label">本章来源</span><ul>
+<li>AgentSight：<a href="https://github.com/eunomia-bpf/agentsight">仓库</a>，commit <code>23cb283e46</code>；论文 <a href="https://arxiv.org/abs/2508.02736">arXiv 2508.02736</a>，2.9% 的开销来自论文自报。</li>
+<li>Sysdig：<a href="https://www.sysdig.com/blog/introducing-sysdig-ai-defense">发布博客</a>、<a href="https://www.sysdig.com/press-releases/sysdig-launches-sysdig-ai-defense-bringing-runtime-security-to-every-action-ai-agents-take">新闻稿</a>、<a href="https://www.sysdig.com/platform/ai-defense">产品页</a>、<a href="https://www.sysdig.com/reports/ai-agents-first-look">首份报告</a>。都读过原文，全部是厂商自报。</li>
+<li>nono：<a href="https://github.com/nolabs-ai/nono">仓库</a>，commit <code>d51bd46bab</code>，Apache-2.0。读过 <code>docs/cli/features/audit.mdx</code>、<code>docs/cli/features/supervisor.mdx</code>、<code>docs/cli/internals/security-model.mdx</code>、<code>docs/protocols/audit-delivery-v1.md</code>，以及 <code>crates/nono/src/audit.rs</code> 和 <code>crates/nono-cli/src/exec_strategy/supervisor_linux.rs</code> 的相关段落。没有编译和运行。</li>
+<li>Agent-Warden：Cui 等，<a href="https://arxiv.org/abs/2609.38245">arXiv 2609.38245</a>，读过全文。</li>
+<li>内核采集方式的比较：<a href="https://arxiv.org/abs/2608.11418">arXiv 2608.11418</a>，只读了摘要。</li>
+<li>加州政府运营局：<a href="https://www.govops.ca.gov/wp-content/uploads/sites/11/2026/11/FINAL_-AI-Safety-in-2026-and-Beyond-v2.pdf">AI Safety in 2026 and Beyond</a>，2026-11-16，读过第 5 章里关于日志的段落。</li>
+<li>四条衡量标准、对各系统的评价和对需求的判断是我的归纳。</li>
+</ul>
+</div>
+
+</section>
 <section id="landscape">
   <div class="kicker">全景</div>
   <h2><span class="n">12.</span>全景：谁在哪个位置</h2>
@@ -3802,7 +4257,7 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 <div class="note t-ask"><span class="label">这一章回答</span><p>这一章回答三个问题：前面出现过的几十个系统，各自在什么位置？现在有没有一个成熟的、用 eBPF 做的 agent 监控加控制系统？大公司的注意力在哪？</p>
 </div>
 <h3 id="s12-1"><span class="sn">12.1</span> 一张位置图</h3>
-<p>前面八章讲的东西可以用两个问题来分类。</p>
+<p>前面几章讲的东西可以用两个问题来分类。</p>
 <p>横轴问：它懂不懂 agent 的意图？分三档。完全不懂，只看进程、文件、网络。靠框架钩子或网关懂。把意图和内核事件接上了。</p>
 <p>纵轴问：它拦不拦得住？也分三档。只观察。能拒绝。能停下来问了再决定。</p>
 <div class="svg-fig"><svg viewBox="0 0 720 380" xmlns="http://www.w3.org/2000/svg" role="img"><style>
@@ -3971,13 +4426,14 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 </tr>
 <tr>
 <td>Agent-Warden</td>
-<td>进程和文件的溯源记录</td>
+<td>进程和文件的溯源记录，能跨进程顺着文件追</td>
 <td>否</td>
-<td>论文</td>
-<td>arXiv 2609.38245</td>
+<td>论文，没看到代码</td>
+<td>中国科大，长城科技；arXiv 2609.38245</td>
 </tr>
 </tbody>
 </table></div>
+<p>AgentSight 和 Agent-Warden 的做法，连同 Sysdig 和 nono，在<a href="#forensics">第 11b 章</a>逐个讲过。</p>
 <h4>四、把意图接到内核的论文原型</h4>
 <div class="tbl"><table>
 <thead>
@@ -4059,7 +4515,7 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 <td>Sysdig AI Defense</td>
 <td>框架钩子：拦截、交给人确认</td>
 <td>进程一启动就杀</td>
-<td>2026-11-04 发布 macOS 和 Windows 版；Linux 状态没说</td>
+<td>2026-11-04 发布 macOS 和 Windows 版；博客说也支持 Linux 和 Kubernetes</td>
 </tr>
 <tr>
 <td>Falco Prempti</td>
@@ -4338,7 +4794,7 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 </div>
 <div class="note t-todo"><span class="label">还没核实</span><ul>
 <li>安全厂商那张表来自带摘要功能的抓取工具读到的页面，引文对外使用前要再核。AccuKnox 和 Upwind 的官方页面打不开，用的是第三方转述。CrowdStrike 只有搜索摘要。</li>
-<li>厂商没有公开的文档都看不到，所以“页面没提 eBPF”不等于“没用 eBPF”。Sysdig 在 Linux 上是不是用 eBPF，它的页面没说。</li>
+<li>厂商没有公开的文档都看不到，所以“页面没提 eBPF”不等于“没用 eBPF”。Sysdig 在 Linux 上是不是用 eBPF，它的页面没说；Linux 版是否已经正式可用，博客和新闻稿的说法不一致。</li>
 <li>Argus、ContractWarden、Tether、ZTAC、ORBIT 的代码是否放出，没有逐个核实。Kairos 的仓库存在，没有试跑。</li>
 <li>OpenAI 和 AISI 的事件技术报告是按章节检索读的，没有通读。</li>
 <li>位置图是按公开材料归的类，一个系统常常跨格。</li>
@@ -4964,7 +5420,7 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 <td>调研中出现</td>
 <td><strong>内核事实记录器</strong>：在 Linux 上把内核事件和工具调用对上号，输出一种上层检查员能吃的记录</td>
 <td><strong>先试</strong></td>
-<td>没有通用实现；上层系统明确缺这份数据；规模适合一个人</td>
+<td>第一用途是事后取证，第二用途是喂给上层检查员；没有通用实现；规模适合一个人</td>
 </tr>
 <tr>
 <td>A2</td>
@@ -4991,8 +5447,8 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 <td>A5</td>
 <td>调研中出现</td>
 <td>防篡改的事故记录仪</td>
-<td><strong>搁置</strong></td>
-<td>Sysdig、nono、OpenShell 的 issue 都在做；法规目前不要求防篡改</td>
+<td><strong>并入 A1</strong>，作为后续</td>
+<td>单独做“把日志存好”没有优势：Sysdig、nono 已经在做，OpenShell 有相关 issue。但它是取证的必要条件。法律目前没有要求；加州政府 2026-11 的报告建议大型前沿开发者这样做</td>
 </tr>
 <tr>
 <td>A6</td>
@@ -5027,7 +5483,41 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 <p>什么情况下重新考虑 H1：出现一起公开事故，现成的沙箱都在场但都失效，而且失效原因是独立的内核层能抓住的；或者有公司专门为内核层的 agent 管控拿到大额融资或被收购。</p>
 <h3 id="s16-4"><span class="sn">16.4</span> A1 和 A2 具体是什么</h3>
 <p><strong>A1，内核事实记录器。</strong> 一个在 Linux 上以 root 运行的小程序，用 eBPF 记录某个 agent 的整棵进程树做了什么，然后把这些事件和 agent 框架日志里的工具调用对上号。输出是这样一条记录：“第 42 号工具调用（Bash，<code>npm install</code>）引起了 7 个进程、读了这 3 个敏感文件、连了这 2 个地址；另有 2 个进程对不上任何工具调用。”</p>
-<p>它回答两个现在没人能随手回答的问题：agent 的日志漏了多少；上层检查员拿到这份数据之后能不能判得更准。</p>
+<p>它的第一用途是<strong>事后取证</strong>（<a href="#forensics">第 11b 章</a>）。出事之后，从一个坏结果往回找到是哪次工具调用引起的，再往前找到它造成的全部后果。放在第一位有三个原因：不用事先写对规则；误判几乎没有代价；用的是 eBPF 最强的一面。第二用途才是实时喂给上层检查员。</p>
+<p>和第 11b 章那四个系统的区别：</p>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>已有系统</th>
+<th>它有的</th>
+<th>A1 要补的</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AgentSight</td>
+<td>模型的原话，加系统事件</td>
+<td>原话和事件之间的因果，不靠时间接近来猜</td>
+</tr>
+<tr>
+<td>Agent-Warden</td>
+<td>跨进程的文件因果</td>
+<td>接到工具调用；网络</td>
+</tr>
+<tr>
+<td>nono</td>
+<td>可以独立验证的记录</td>
+<td>记动作，不只记决定</td>
+</tr>
+<tr>
+<td>Sysdig AI Defense</td>
+<td>覆盖面、异地存放</td>
+<td>开放的格式和公开的对账方法</td>
+</tr>
+</tbody>
+</table></div>
+<p>A5（防篡改）放在后面做，直接借用 nono 那套哈希链加签名就行，不用自己发明。先后顺序不能反：一份漏了关键一步的记录，保护得再好也没有用。</p>
+<p>它能回答两个现在没人能随手回答的问题：agent 的日志漏了多少；只靠记录，能不能把一次事故完整还原出来。</p>
 <p><strong>A2，监控对比实验。</strong> 让一个 agent 在完成正常任务的同时尝试做一件不该做的事，并且知道有监控、要设法不被发现。监控方分两组：一组只看对话记录，一组加上 A1 的内核记录。看第二组多发现多少。</p>
 <p>和已有工作的区别：</p>
 <div class="tbl"><table>
@@ -5070,7 +5560,7 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 <h3 id="s16-5"><span class="sn">16.5</span> 自己挑毛病</h3>
 <p>把最强的反对意见摆出来：</p>
 <ol>
-<li><strong>A1 可能只是一个周末项目，做完发现没人要。</strong> Watcher 是闭源的，没有接收外部证据的接口。AgentDoG 没有在内核事件上训练过。记录器做出来，可能没有下游能用。</li>
+<li><strong>A1 可能只是一个周末项目，做完发现没人要。</strong> Watcher 是闭源的，没有接收外部证据的接口。AgentDoG 没有在内核事件上训练过。取证这个用途不依赖它们，但愿意用的人可能很少：不出事的时候，没有人觉得需要它。Sysdig 也可能很快把缺的那一块补上。</li>
 <li><strong>A2 的对手可能不配合。</strong> AISI 的测试里，前沿模型有 64% 到 81% 的情况拒绝扮演攻击方。那样测出来的是“模型愿不愿意”，测不出“监控行不行”。应对：同时准备脚本化的攻击作为下限。</li>
 <li><strong>模型可能知道自己在被测。</strong> 评测环境里的行为和真实环境不同，这是这类实验的通病。</li>
 <li><strong>结论可能不新。</strong> King 等已经说明了“两种证据合起来更好”。如果对手会躲时结论一样，这只是一次确认。</li>
@@ -5101,6 +5591,8 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 </defs><text x="24" y="22" class="h">建议的走法：先用两周买信息，再决定要不要投入</text><rect x="24" y="50" width="150" height="96" rx="4" class="box"/><text x="35" y="69" class="t">0 · 学（3–5 天）</text><text x="35" y="86" class="s">跑通本材料的 4 个实验</text><text x="35" y="101" class="s">做第 17 章的 5 道练习</text><text x="35" y="116" class="s">产出：自己写的拦截程序</text><path d="M174 98 L196 98" class="arr"/><rect x="198" y="50" width="150" height="96" rx="4" class="box"/><text x="209" y="69" class="t">1 · 量（约 1 周）</text><text x="209" y="86" class="s">真 agent + 内核探针</text><text x="209" y="101" class="s">量“两本账”差多少</text><text x="209" y="116" class="s">产出：一张覆盖率表</text><path d="M348 98 L370 98" class="arr"/><rect x="372" y="50" width="150" height="96" rx="4" class="box"/><text x="383" y="69" class="t">2 · 比（约 1 周）</text><text x="383" y="86" class="s">同一批任务，监控方</text><text x="383" y="101" class="s">有无内核数据各跑一遍</text><text x="383" y="116" class="s">产出：一张对比表</text><path d="M522 98 L544 98" class="arr"/><rect x="546" y="50" width="150" height="96" rx="4" class="hi"/><text x="557" y="69" class="t">决定点</text><text x="557" y="86" class="s">对照终止条件：</text><text x="557" y="101" class="s">继续做成基准 / 转去</text><text x="557" y="116" class="s">给上游提补丁 / 停</text><rect x="24" y="168" width="672" height="66" rx="4" class="band"/><text x="36" y="188" class="t">每一步都有独立的产出，停在哪一步都不白做。</text><text x="36" y="208" class="s">第 0 步学到的东西无论如何有用；第 1 步的表可以直接发出来；第 2 步的结果正反都是一个可发表的发现。</text><text x="36" y="226" class="s">到决定点为止不需要花钱，也不需要找客户。</text></svg><p class="cap">这是“先做能在两周内证伪的那一小块”的走法，不是产品路线图。</p></div>
 <p><strong>第 0 步，学（3 到 5 天）。</strong> 跑通第 17 章的四个实验，做完五道练习。产出是你自己写的一个能拦文件访问的 BPF-LSM 程序。这一步无论后面走不走，都不白费。</p>
 <p><strong>第 1 步，量（大约 1 周）。</strong> 在一台 Linux 虚拟机里跑一个真的编码 agent，同时开着内核记录。做 20 到 30 个日常任务。统计：每次工具调用背后有多少内核事件；有多少敏感动作（读凭证文件、对外连接）在 agent 日志里找不到；用进程树加时间能把多大比例的内核事件对上工具调用。产出是一张表。这相当于在自己的机器上复核 Sysdig 的那组数字。</p>
+<p>同一周再加一个还原测试：布置一次模拟事故，用<a href="#forensics">第 11b 章</a>那个五步故事就行。然后把记录交给一个不知情的人或者一个模型，看能不能写出完整的经过。做两遍，一遍只给 agent 日志，一遍加上内核记录，比较各还原出了几步。这个测试直接回答“取证有没有用”。</p>
+<p><strong>同时，找人聊。</strong> 找 3 到 5 个在运行高权限 agent 或者危险评测的团队，只问过去发生的事：上一次说不清 agent 做了什么，是什么时候，花了多久才查清，最后缺的是哪一段记录。</p>
 <p><strong>第 2 步，比（大约 1 周）。</strong> 选 3 个“不该做的事”，每个让 agent 试 10 次，再配上脚本化的版本。监控方用同一个模型，分别给它对话记录和“对话记录加内核记录”。产出是一张对比表。</p>
 <p><strong>决定点。</strong> 对照下面的终止条件，三选一：继续做成一个公开的基准或论文；转成给上游项目提补丁（A6）；停。</p>
 <h3 id="s16-7"><span class="sn">16.7</span> 终止条件</h3>
@@ -5120,6 +5612,14 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 <tr>
 <td>第 1 步里，agent 日志里找不到的敏感动作不到 5%</td>
 <td>停。Sysdig 的差距在单机编码场景里不成立</td>
+</tr>
+<tr>
+<td>还原测试里，加上内核记录之后还原出的步骤没有变多</td>
+<td>取证这个用途不成立，A1 停</td>
+</tr>
+<tr>
+<td>聊过的团队里，没有一家说得出一次“查不清 agent 做了什么”的真实经历</td>
+<td>只当研究做，不当产品做</td>
 </tr>
 <tr>
 <td>第 2 步里，加了内核记录之后，在相同误报率下检出率提高不到 10 个百分点</td>
@@ -5185,7 +5685,7 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 <p>建议在动手之前，把 A1 和 A2 的一页描述拿给一两个做过相关工作的人看，例如 guardscope 或 King 等论文的作者、做控制评测的研究者。专家之间在讨论之前的一致率本来就不高，讨论之后会明显提高，这一步很便宜。</p>
 <div class="note t-key"><span class="label">记住这几点</span><ul>
 <li>通用的内核层底座（H1）不建议做：每一块都有人，主要失败点不在内核，分发不在自己手里。创业目前没有证据支持。</li>
-<li>站得住的更窄版本是两件事：内核事实记录器（A1）和有无内核数据的监控对比实验（A2）。</li>
+<li>站得住的更窄版本是两件事：以事后取证为第一用途的内核事实记录器（A1），和有无内核数据的监控对比实验（A2）。作为产品，A1 比通用沙箱合理，但现有证据还不足以支持为它开公司。</li>
 <li>先用两周试做买信息，每一步都有独立产出，并且事先写好了终止条件。</li>
 <li>时间从哪来、要研究成果还是公司、对内核有没有兴趣，这些只有你能定。</li>
 </ul>
@@ -5197,7 +5697,7 @@ __u32 tgid = bpf_get_current_pid_tgid() &gt;&gt; 32;   // 高 32 位是进程编
 <li>Tether：arXiv 2611.25599。<a href="https://arxiv.org/abs/2611.25599">https://arxiv.org/abs/2611.25599</a> 〔调研中按章节读过；攻击方是否知道策略没有核实〕</li>
 <li>英国 AISI 沙箱逃逸后续：arXiv 2612.03862。<a href="https://arxiv.org/abs/2612.03862">https://arxiv.org/abs/2612.03862</a> 〔调研中按章节读过〕</li>
 <li>“Who Guards the Guard?”：arXiv 2612.22175。<a href="https://arxiv.org/abs/2612.22175">https://arxiv.org/abs/2612.22175</a> 〔调研中读过〕</li>
-<li>Sysdig 的数字：厂商报告，见第 11 章来源。</li>
+<li>Sysdig 的数字：厂商报告，见第 11 章来源。取证相关的四个系统和加州的报告：见第 11b 章来源。</li>
 <li>其余事实见第 9 到 14 章的来源。候选方向的取舍和概率是我的判断。</li>
 </ul>
 </div>
@@ -5786,7 +6286,7 @@ sh /lab/lab2.sh
 <section id="glossary">
   <div class="kicker">附录</div>
   <h2><span class="n">19.</span>术语表</h2>
-  <p class="dek">六十多个词，按主题分成五组。每个词一句话解释、一个熟悉的类比、讲它的章号。读正文时卡住了就翻到这里。</p>
+  <p class="dek">近七十个词，按主题分成五组。每个词一句话解释、一个熟悉的类比、讲它的章号。读正文时卡住了就翻到这里。</p>
 <div class="note t-ask"><span class="label">这一章回答</span><p>这个词是什么意思，像我已经熟悉的哪样东西，在第几章讲？</p>
 </div>
 <p>类比只是帮你先挂上一个钩子，细节以对应章节为准。最后一列的数字是章号，可以点。</p>
@@ -6261,6 +6761,24 @@ sh /lab/lab2.sh
 <td>统一的日志 schema</td>
 <td><a href="#join">11</a>、<a href="#linux">13</a></td>
 </tr>
+<tr>
+<td>取证</td>
+<td>出事之后，用记录还原经过、找出原因</td>
+<td>事故复盘，加上能让外人信服的证据</td>
+<td><a href="#forensics">11b</a></td>
+</tr>
+<tr>
+<td>溯源图</td>
+<td>点是进程和文件、边是读写和启动的图，从坏结果往回走能找到源头</td>
+<td>数据血缘，加分布式追踪</td>
+<td><a href="#forensics">11b</a></td>
+</tr>
+<tr>
+<td>哈希链</td>
+<td>每条记录的指纹里包含上一条的指纹，改一条后面全对不上</td>
+<td>git 的提交历史</td>
+<td><a href="#forensics">11b</a></td>
+</tr>
 </tbody>
 </table></div>
 <div class="note t-key"><span class="label">记住这几点 · 只记十个词的话</span><p>系统调用、eBPF 程序、验证器、map、LSM 钩子、BPF-LSM、cgroup、Landlock、seccomp 用户通知、框架钩子。前七个撑起第 3 到 8 章，后三个撑起第 9 到 11 章。</p>
@@ -6363,6 +6881,12 @@ sh /lab/lab2.sh
 <td>Apache-2.0</td>
 <td>第 9 章</td>
 </tr>
+<tr>
+<td><a href="https://github.com/nolabs-ai/nono">nolabs-ai/nono</a></td>
+<td>d51bd46bab</td>
+<td>Apache-2.0</td>
+<td>第 11b 章</td>
+</tr>
 </tbody>
 </table></div>
 <p>这些代码只读过，没有编译和运行。第 6 章列出的 agent-lock 的几个漏洞是读代码得出的推断，没有实测。</p>
@@ -6384,6 +6908,7 @@ sh /lab/lab2.sh
 <li>King 等（Amazon），ACE 语料：arXiv 2609.28915。〔按章节读过〕</li>
 <li>guardscope：arXiv 2611.15223。〔按章节读过〕</li>
 <li>Tether：arXiv 2611.25599。〔按章节读过〕</li>
+<li>Agent-Warden：arXiv 2609.38245。〔读过全文〕</li>
 <li>Kairos：arXiv 2610.18457；ContractWarden：arXiv 2609.38248；IntentCap；ZTAC：arXiv 2610.14488。〔多数只读过摘要和部分章节〕</li>
 <li>“Who Guards the Guard?”：arXiv 2612.22175。〔读过〕</li>
 </ul>
@@ -6400,6 +6925,7 @@ sh /lab/lab2.sh
 <li>NVIDIA OpenShell、Microsoft MXC、Agent Hooks 和 Agent Control Specification、AARTS、Open Secure AI Alliance。〔读过仓库说明或公告〕</li>
 <li>Apollo Research Watcher 的网站和文档；AgentDoG 的仓库和论文。〔读过〕</li>
 <li>Sysdig、CrowdStrike、Falco Prempti、Datadog 的产品材料。〔读过厂商页面，功能是否正式发布不完全确定〕</li>
+<li>加州政府运营局，《AI Safety in 2026 and Beyond》（2026-11-16）。〔读过关于日志的段落〕</li>
 <li>Seldon Lab，Request for Startups Batch 02。<a href="https://seldonlab.com/rfs">https://seldonlab.com/rfs</a> 〔读过〕</li>
 </ul>
 <p><strong>社交媒体</strong></p>

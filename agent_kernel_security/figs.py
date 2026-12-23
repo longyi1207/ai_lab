@@ -366,7 +366,7 @@ def two_views():
     f.box(390, 50, 290, 150, "内核看到的", ["记了 260 万个进程"], c="hi")
     f.text(54, 112, "12% 的会话，", "t")
     f.text(54, 130, "内核一侧没有记录", "s")
-    f.text(54, 162, "（内核这边也会漏）", "ly")
+    f.text(54, 162, "（多数不启动新进程）", "ly")
     f.text(404, 112, "20% 的会话，", "t")
     f.text(404, 130, "agent 日志里一次工具调用都没有", "s")
     f.text(404, 154, "读凭证文件的动作，", "t")
@@ -541,3 +541,34 @@ def actplane_pipeline():
 
 
 FIGS.update({fn.__name__: fn for fn in (agentlock_flow, tetragon_generic, actplane_pipeline)})
+
+
+# ---------------------------------------------------------------- §11b
+
+def forensic_four():
+    f = Fig("forensic_four", 372, "同一件事，五份记录：谁记得下哪一步", "按公开的机制推演，没有实测")
+    xs, w = [128, 244, 360, 476, 592], 108
+    steps = [("① 决定", "模型要跑脚本"), ("② 启动", "脚本进程起来"), ("③ 读和写", "读凭证，写文件"),
+             ("④ 接手", "别的程序读走它"), ("⑤ 外传", "传到外网")]
+    for i, (x, (a, b)) in enumerate(zip(xs, steps)):
+        f.box(x, 50, w, 46, a, [b], c="box", center=True)
+        if i < 4:
+            f.arrow(x + w, 73, xs[i + 1] - 1, 73)
+    rows = [
+        ("agent 日志", [("一行命令", 1), ("没有", 0), ("没有", 0), ("没有", 0), ("没有", 0)]),
+        ("AgentSight", [("模型的原话", 2), ("有", 2), ("有", 2), ("没有", 0), ("没有", 0)]),
+        ("Sysdig", [("工具和参数", 2), ("有", 2), ("读凭证，有", 2), ("没公开", 1), ("没公开", 1)]),
+        ("nono", [("管控的命令", 1), ("主命令", 1), ("拒绝；放行不记", 1), ("沙箱外", 0), ("沙箱外", 0)]),
+        ("Agent-Warden", [("没有", 0), ("有", 2), ("有", 2), ("连得上", 2), ("不看网络", 0)]),
+    ]
+    for r, (name, cells) in enumerate(rows):
+        y = 110 + r * 44
+        f.text(20, y + 22, name, "t", maxw=104)
+        for x, (s, lv) in zip(xs, cells):
+            f.box(x, y, w, 34, c=("dim", "box", "hi")[lv])
+            f.text(x + w / 2, y + 21, s, ("ly", "s", "acc")[lv], "middle", maxw=w - 8)
+    f.text(20, 350, "粗框：记得下。细框：只有一部分，或者没有公开说明。虚线：记不下。", "s")
+    return f.html("没有一行是全满的。第 ④ 步是进程树断掉的地方，只有 Agent-Warden 顺着文件连了过去。")
+
+
+FIGS["forensic_four"] = forensic_four

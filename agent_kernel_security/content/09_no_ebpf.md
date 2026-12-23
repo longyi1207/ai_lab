@@ -224,5 +224,5 @@ MXC 细致的拒绝记录只有 Windows 上有。OpenShell 文档里的事件表
 - MXC：[仓库](https://github.com/microsoft/mxc)，[正式发布公告](https://blogs.windows.com/windowsdeveloper/2026/10/07/microsoft-execution-containers-policy-driven-containment-for-ai-agents/)（经摘要工具读取）。
 - macOS：Apple [Endpoint Security 文档](https://developer.apple.com/documentation/endpointsecurity)；本机 `man sandbox-exec`。Windows：[ebpf-for-windows](https://github.com/microsoft/ebpf-for-windows)、[ntosebpfext](https://github.com/microsoft/ntosebpfext)。
 - gVisor：[架构文档](https://gvisor.dev/docs/architecture_guide/platforms/)；Firecracker：[官网](https://firecracker-microvm.github.io/)。
-- nono：[nono.sh](https://nono.sh)，子代理读的。
+- nono：[仓库](https://github.com/nolabs-ai/nono)，读过文档和审计部分的代码，详见[第 11b 章](#forensics)。
 :::

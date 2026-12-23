@@ -39,6 +39,7 @@ REPO_META = {
     "ActPlane": ("eunomia-bpf/ActPlane", "3f9369851286", "MIT"),
     "sandlock": ("multikernel/sandlock", "ffe7ff2c56e6", "Apache-2.0"),
     "sandbox-runtime": ("anthropic-experimental/sandbox-runtime", "49abe53d05cc", "Apache-2.0"),
+    "nono": ("nolabs-ai/nono", "d51bd46bab3f", "Apache-2.0"),
 }
 
 CALLOUTS = {
@@ -191,7 +192,7 @@ def render(text: str, where: str) -> str:
     h = md.render("\n".join(out))
     h = re.sub(r"<p>AKSBLOCK(\d+)END</p>", lambda m: blocks[int(m.group(1))], h)
     h = re.sub(r"AKSBLOCK(\d+)END", lambda m: blocks[int(m.group(1))], h)
-    h = re.sub(r"<h3>(\d+)\.(\d+)(\s)", r'<h3 id="s\1-\2"><span class="sn">\1.\2</span>\3', h)
+    h = re.sub(r"<h3>(\d+[a-z]?)\.(\d+)(\s)", r'<h3 id="s\1-\2"><span class="sn">\1.\2</span>\3', h)
     h = h.replace("<table>", '<div class="tbl"><table>').replace("</table>", "</table></div>")
     return h
 
@@ -326,6 +327,14 @@ SCRIPT = """
 
 GROUPS = {0: "结论", 3: "基础", 6: "读代码", 9: "其他几层", 13: "判断", 17: "动手", 19: "附录"}
 
+def chap_key(n: str) -> tuple[int, str]:
+    """Sort key for chapter numbers such as "11" and "11b"."""
+    m = re.fullmatch(r"(\d+)([a-z]?)", str(n))
+    if not m:
+        raise SystemExit(f"bad chapter number: {n}")
+    return int(m.group(1)), m.group(2)
+
+
 MASTHEAD = """
 <header class="masthead">
   <div class="kicker">学习材料 · AI agent 安全的内核层</div>
@@ -341,15 +350,15 @@ MASTHEAD = """
 
 
 def build(pdf: bool) -> int:
-    chapters = sorted((parse_chapter(p) for p in CONTENT.glob("[0-9]*.md")), key=lambda c: int(c["n"]))
+    chapters = sorted((parse_chapter(p) for p in CONTENT.glob("[0-9]*.md")), key=lambda c: chap_key(c["n"]))
     if not chapters:
         raise SystemExit("no chapters in content/")
     ids = {c["id"] for c in chapters}
     nav, sections, toc_items = [], [], []
     for c in chapters:
-        n = int(c["n"])
-        if n in GROUPS:
-            nav.append(f'<div class="grp">{GROUPS[n]}</div>')
+        n = c["n"]
+        if n.isdigit() and int(n) in GROUPS:
+            nav.append(f'<div class="grp">{GROUPS[int(n)]}</div>')
         label = html.escape(c.get("toc") or c["title"])
         nav.append(f'  <a href="#{c["id"]}"><span class="num">{n}</span>{label}</a>')
         toc_items.append(f'<li><span class="num">{n}</span>{html.escape(c["title"])}</li>')
@@ -380,9 +389,9 @@ def build(pdf: bool) -> int:
     total = sum(c["chars"] for c in chapters)
     print(f"wrote {out.name}: {len(chapters)} chapters, {total:,} Chinese characters, {len(doc) / 1024:.0f} KB")
     for c in chapters:
-        print(f'  {int(c["n"]):>2}  {c["file"]:<26} {c["chars"]:>6,} 字  {c["title"]}')
-    expected = set(range(21))
-    gone = sorted(expected - {int(c["n"]) for c in chapters})
+        print(f'  {c["n"]:>3}  {c["file"]:<26} {c["chars"]:>6,} 字  {c["title"]}')
+    expected = {str(i) for i in range(21)} | {"11b"}
+    gone = sorted(expected - {c["n"] for c in chapters}, key=chap_key)
     if gone:
         print("missing chapters:", gone)
     if WARN:

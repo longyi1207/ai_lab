@@ -1,0 +1,11 @@
+pub fn hash_chain(previous: Option<&ContentHash>, leaf_hash: &ContentHash) -> ContentHash {
+    let mut hasher = Sha256::new();
+    hasher.update(CHAIN_DOMAIN_ALPHA);
+    if let Some(prev) = previous {
+        hasher.update(prev.as_bytes());
+    } else {
+        hasher.update([0u8; 32]);
+    }
+    hasher.update(leaf_hash.as_bytes());
+    ContentHash::from_bytes(hasher.finalize().into())
+}

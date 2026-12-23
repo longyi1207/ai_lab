@@ -19,6 +19,7 @@
 | `09_no_ebpf.md` | 9 | `no-ebpf` | 不用 eBPF 的一派：Landlock、seccomp、沙箱 |
 | `10_intent.md` | 10 | `intent` | 意图层：框架钩子、网关、检查员模型 |
 | `11_join.md` | 11 | `join` | 两层怎么接起来 |
+| `11b_forensics.md` | 11b | `forensics` | 只记不拦：事后还原，以及四个系统怎么做 |
 | `12_landscape.md` | 12 | `landscape` | 全景：谁在哪个位置 |
 | `13_linux.md` | 13 | `linux` | “Linux of AI Security”说的是什么 |
 | `14_feasible.md` | 14 | `feasible` | 技术上可能吗 |
@@ -91,6 +92,7 @@ toc: 操作系统速成
 | `seccomp_notify` | seccomp 用户通知 | 9 |
 | `hook_flow` | 框架钩子的流程和弱点 | 10 |
 | `two_views` | Sysdig 的“两本账对不上” | 11 |
+| `forensic_four` | 同一件事，五份记录各记得下哪一步 | 11b |
 | `landscape_map` | 已有系统的位置图 | 12 |
 | `linux_layer` | 公共层长什么样，每格是谁的 | 13 |
 | `pilot_plan` | 两周试做的走法 | 16 |
@@ -107,7 +109,7 @@ toc: 操作系统速成
 {{code:lab:lab2_block.bpf.c}}
 ```
 
-- 仓库名：`agent-lock`、`bpfjailer`、`tetragon`、`agentsight`、`ActPlane`、`sandlock`、`sandbox-runtime`，以及 `lab`（本目录的 `lab/`）。
+- 仓库名：`agent-lock`、`bpfjailer`、`tetragon`、`agentsight`、`ActPlane`、`sandlock`、`sandbox-runtime`、`nono`，以及 `lab`（本目录的 `lab/`）。
 - 行号必须对着仓库里的真实文件核过。一段不超过 45 行；长函数拆成几段，中间用文字接上。
 - `hl=` 标出要读者重点看的行。
 - 构建脚本会自动加上“仓库 · 路径 · 行号 · commit · 许可证”的标题，并把摘录缓存到 `excerpts/`。
